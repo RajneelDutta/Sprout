@@ -1,0 +1,14 @@
+# Sprout home — app-screen override
+
+This file overrides the broader generated master for the companion home screen.
+
+- Direction: Editorial greeting, taste-skill seed `870949760`.
+- One question: “How is my Monstera doing right now?”
+- Face: a garden-sage companion stage with the real pixel Monstera as the dominant object.
+- Signature interaction: logging a watering moment changes the companion’s expression, copy, moisture story, and response.
+- Typography: Instrument Sans for interface text; Instrument Serif only for the daily status greeting.
+- Ground/surface/accent: `#f4f8f0` / `#ffffff` / `#1b6e66`.
+- Chrome stays neutral; green is reserved for moisture data, status, and the single primary action.
+- Panels use flat tonal separation or quiet borders; shadows are reserved for the dialog and toast.
+- Phone order: status → companion → current reading → watering action → history.
+- Motion communicates state only: leaf idle motion, watering celebration, press feedback, and dialog/toast transitions. Reduced-motion users receive the final states without travel.

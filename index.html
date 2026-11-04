@@ -2,53 +2,65 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#1d3b2a" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#f4f8f0" />
     <meta name="description" content="A tiny pixel companion for one real Monstera." />
     <title>Sprout — your Monstera companion</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:wght@400&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
     <main class="app-shell">
-      <header class="topbar enter enter-1">
-        <a class="brand" href="#" aria-label="Sprout home"><span class="brand-mark" aria-hidden="true">✦</span><span>SPROUT</span></a>
-        <button class="icon-button" id="settings-button" type="button" aria-label="Open companion settings"><span aria-hidden="true">⚙</span></button>
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Sprout home"><svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 24V12m0 3C8 15 5 11 5 5c6 0 9 3 9 9m0 1c6 0 9-4 9-10-6 0-9 3-9 9" /></svg><span>Sprout</span></a>
+        <button class="icon-button" id="settings-button" type="button" aria-label="Open companion settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.08A1.7 1.7 0 0 0 8.95 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.58 15 1.7 1.7 0 0 0 3 14H3v-4h.08A1.7 1.7 0 0 0 4.6 8.95a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06a1.7 1.7 0 0 0 1.88.34A1.7 1.7 0 0 0 10 3.02V3h4v.08a1.7 1.7 0 0 0 1.03 1.55 1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9 1.7 1.7 0 0 0 21 10h.02v4h-.08A1.7 1.7 0 0 0 19.4 15Z"/></svg></button>
       </header>
-      <section class="companion-card enter enter-2" aria-labelledby="companion-name">
-        <div class="sun-glow" aria-hidden="true"></div>
-        <div class="status-ribbon" id="status-ribbon"><span class="status-dot" aria-hidden="true"></span><span id="status-label">Watching closely</span></div>
-        <div class="plant-world">
-          <div class="sparkle sparkle-one" aria-hidden="true">✦</div><div class="sparkle sparkle-two" aria-hidden="true">·</div>
-          <svg class="pixel-monstera" viewBox="0 0 240 220" role="img" aria-labelledby="sprite-title sprite-description">
-            <title id="sprite-title">Sprout, a baby Monstera in a terracotta pot</title><desc id="sprite-description">A friendly pixel-art Monstera plant with a face and moving leaves.</desc>
-            <g class="leaf leaf-left" shape-rendering="crispEdges"><path d="M102 87H71V77H51V57H61V47H81V57H91V67H102Z" fill="#5d9b5d"/><path d="M91 77H81V67H91Z" fill="#b8df7a"/><path d="M71 67H61V57H71Z" fill="#34733d"/></g>
-            <g class="leaf leaf-right" shape-rendering="crispEdges"><path d="M138 87H169V77H189V57H179V47H159V57H149V67H138Z" fill="#6cab59"/><path d="M149 77H159V67H149Z" fill="#cae684"/><path d="M169 67H179V57H169Z" fill="#3c7b41"/></g>
-            <g class="leaf leaf-center" shape-rendering="crispEdges"><path d="M130 95H110V85H90V65H100V45H110V35H130V45H140V65H150V85H130Z" fill="#7fba61"/><path d="M120 45H130V85H120Z" fill="#d2ef8c"/><path d="M100 65H110V75H100ZM130 65H140V75H130Z" fill="#417c42"/></g>
-            <path d="M115 91H125V120H115Z" fill="#4b843f" shape-rendering="crispEdges"/>
-            <g class="pot" shape-rendering="crispEdges"><path d="M77 118H163V137H155V187H85V137H77Z" fill="#d66f47"/><path d="M77 118H163V137H77Z" fill="#f09a62"/><path d="M87 137H153V147H87Z" fill="#b85139"/><path d="M95 147H145V187H95Z" fill="#c75e40"/><path d="M105 187H135V197H105Z" fill="#a84a38"/></g>
-            <g class="face" shape-rendering="crispEdges"><path d="M105 151H115V161H105ZM135 151H145V161H135Z" fill="#1d3b2a"/><path class="mouth mouth-happy" d="M115 171H125V181H115ZM125 171H135V181H125Z" fill="#1d3b2a"/><path class="mouth mouth-watching" d="M115 171H135V181H115Z" fill="#1d3b2a"/><path class="mouth mouth-thirsty" d="M115 181H125V171H115ZM125 181H135V171H125Z" fill="#1d3b2a"/><path class="mouth mouth-offline" d="M115 176H135V181H115Z" fill="#1d3b2a"/></g>
-          </svg>
-        </div>
-        <div class="companion-copy"><p class="eyebrow">YOUR BABY MONSTERA</p><h1 id="companion-name">Sprout</h1><p id="care-message">I’m learning your pot’s rhythm. Keep logging water with me.</p></div>
-      </section>
-      <section class="snapshot enter enter-3" aria-label="Plant snapshot">
-        <article class="metric"><span class="metric-label">SOIL MOISTURE</span><strong id="moisture-value">58<span>%</span></strong><span class="metric-caption" id="calibration-caption">Learning range</span></article>
-        <article class="metric"><span class="metric-label">LAST READING</span><strong class="time-value" id="last-reading">43m</strong><span class="metric-caption">Sensor connected</span></article>
-      </section>
-      <section class="action-card enter enter-4" aria-labelledby="water-title">
-        <div class="action-icon" aria-hidden="true">💧</div><div><h2 id="water-title">Watered your Monstera?</h2><p>Log it so Sprout can learn this pot’s drying pattern.</p></div><button class="pixel-button" id="water-button" type="button">I watered it</button>
-      </section>
-      <section class="history-card enter enter-5" aria-labelledby="history-title">
-        <div class="section-heading"><div><p class="eyebrow">SOIL STORY</p><h2 id="history-title">Last 7 days</h2></div><span class="learning-chip">Learning</span></div>
-        <div class="chart-wrap">
-          <svg id="moisture-chart" viewBox="0 0 640 200" preserveAspectRatio="none" role="img" aria-label="Soil moisture trend for the last seven days"><defs><linearGradient id="chart-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#8ebf6b" stop-opacity=".42"/><stop offset="100%" stop-color="#8ebf6b" stop-opacity=".02"/></linearGradient></defs><g class="chart-grid"><line x1="0" x2="640" y1="24" y2="24"/><line x1="0" x2="640" y1="92" y2="92"/><line x1="0" x2="640" y1="160" y2="160"/></g><path id="chart-area" fill="url(#chart-fill)"></path><path id="chart-line" fill="none"></path><line id="water-marker" class="water-marker" x1="472" x2="472" y1="14" y2="174"/><circle id="latest-point" r="5"></circle></svg>
-          <div class="chart-labels" aria-hidden="true"><span>7 DAYS AGO</span><span>NOW</span></div>
-        </div><p class="chart-note" id="chart-note"><span aria-hidden="true">💧</span> You watered 2 days ago</p>
-      </section>
-      <section class="connection-note enter enter-6" aria-live="polite"><span aria-hidden="true">◌</span><p>Demo mode is showing sample readings until you connect the ESP32.</p></section>
+
+      <section class="screen-intro" aria-labelledby="screen-title"><h1 id="screen-title">Sprout is listening.</h1><p id="screen-finding">The soil is in its learning range. No rush—your Monstera is doing fine.</p></section>
+
+      <div class="garden-grid">
+        <section class="companion-card" aria-labelledby="companion-name" data-state="watching" data-pot="terracotta">
+          <div class="status-ribbon" id="status-ribbon"><span class="status-dot" aria-hidden="true"></span><span id="status-label">Watching closely</span></div>
+          <div class="plant-world" aria-hidden="true"><span class="pixel-sun"></span><span class="pixel-speck speck-one"></span><span class="pixel-speck speck-two"></span>
+            <svg class="pixel-monstera" viewBox="0 0 240 220">
+              <g class="leaf leaf-left" shape-rendering="crispEdges"><path d="M102 87H71V77H51V57H61V47H81V57H91V67H102Z" fill="#5d9b5d"/><path d="M91 77H81V67H91Z" fill="#b8df7a"/><path d="M71 67H61V57H71Z" fill="#34733d"/></g>
+              <g class="leaf leaf-right" shape-rendering="crispEdges"><path d="M138 87H169V77H189V57H179V47H159V57H149V67H138Z" fill="#6cab59"/><path d="M149 77H159V67H149Z" fill="#cae684"/><path d="M169 67H179V57H169Z" fill="#3c7b41"/></g>
+              <g class="leaf leaf-center" shape-rendering="crispEdges"><path d="M130 95H110V85H90V65H100V45H110V35H130V45H140V65H150V85H130Z" fill="#7fba61"/><path d="M120 45H130V85H120Z" fill="#d2ef8c"/><path d="M100 65H110V75H100ZM130 65H140V75H130Z" fill="#417c42"/></g>
+              <path d="M115 91H125V120H115Z" fill="#4b843f" shape-rendering="crispEdges"/>
+              <g class="pot" shape-rendering="crispEdges"><path d="M77 118H163V137H155V187H85V137H77Z" fill="#d66f47"/><path d="M77 118H163V137H77Z" fill="#f09a62"/><path d="M87 137H153V147H87Z" fill="#b85139"/><path d="M95 147H145V187H95Z" fill="#c75e40"/><path d="M105 187H135V197H105Z" fill="#a84a38"/></g>
+              <g class="face" shape-rendering="crispEdges"><path d="M105 151H115V161H105ZM135 151H145V161H135Z" fill="#1f201d"/><path class="mouth mouth-happy" d="M115 171H125V181H115ZM125 171H135V181H125Z" fill="#1f201d"/><path class="mouth mouth-watching" d="M115 171H135V181H115Z" fill="#1f201d"/><path class="mouth mouth-thirsty" d="M115 181H125V171H115ZM125 181H135V171H125Z" fill="#1f201d"/><path class="mouth mouth-offline" d="M115 176H135V181H115Z" fill="#1f201d"/></g>
+            </svg>
+          </div>
+          <div class="companion-copy"><div><h2 id="companion-name">Sprout</h2><p class="plant-kind">Baby Monstera</p></div><p id="care-message" aria-live="polite">I’m learning your pot’s rhythm. Keep logging water with me.</p></div>
+          <div class="celebration-burst" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        </section>
+
+        <section class="snapshot" aria-label="Today’s plant check">
+          <div class="snapshot-heading"><h2>Today’s check</h2><span class="sensor-state"><span></span>Sensor online</span></div>
+          <article class="metric metric-primary"><span class="metric-label">Soil moisture</span><strong id="moisture-value">58<span>%</span></strong><span class="metric-caption" id="calibration-caption">Inside the learning range</span></article>
+          <article class="metric"><span class="metric-label">Last reading</span><strong class="time-value" id="last-reading">43m</strong><span class="metric-caption">Fresh enough to trust</span></article>
+          <div class="range-track" aria-hidden="true"><span class="range-safe"></span><span class="range-pin" id="range-pin"></span></div><p class="range-caption"><span>Dry</span><span>Comfortable</span><span>Wet</span></p>
+        </section>
+
+        <section class="history-card" aria-labelledby="history-title">
+          <div class="section-heading"><div><h2 id="history-title">The soil story</h2><p>Seven days of this pot’s drying rhythm.</p></div><span class="learning-chip">Learning</span></div>
+          <div class="chart-wrap"><svg id="moisture-chart" viewBox="0 0 640 200" preserveAspectRatio="none" role="img" aria-labelledby="chart-title chart-summary"><title id="chart-title">Soil moisture for the last seven days</title><desc id="chart-summary">Moisture has gradually fallen from 76 percent to 58 percent. The latest reading remains in the learning range.</desc><g class="chart-grid"><line x1="0" x2="640" y1="24" y2="24"/><line x1="0" x2="640" y1="92" y2="92"/><line x1="0" x2="640" y1="160" y2="160"/></g><path id="chart-area"></path><path id="chart-line" fill="none"></path><line id="water-marker" class="water-marker" x1="472" x2="472" y1="14" y2="174"/><circle id="latest-point" r="5"></circle></svg><div class="chart-labels" aria-hidden="true"><span>7 days ago</span><span>Today</span></div></div>
+          <p class="chart-note" id="chart-note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 7 6 12a6 6 0 1 1-12 0c0-5 6-12 6-12Z"/></svg><span>You watered 2 days ago</span></p>
+        </section>
+
+        <section class="action-card" aria-labelledby="water-title">
+          <div class="action-copy"><span class="action-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3s6 7 6 12a6 6 0 1 1-12 0c0-5 6-12 6-12Z"/></svg></span><div><h2 id="water-title">Did you water today?</h2><p>Save the moment so Sprout can learn exactly how this pot drinks.</p></div></div>
+          <div class="ritual-note"><span>Before you log it</span><p>Feel the top 3–5 cm of soil. Water only if it feels dry.</p></div>
+          <button class="primary-button" id="water-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 7 6 12a6 6 0 1 1-12 0c0-5 6-12 6-12Z"/></svg><span>I watered it</span></button>
+        </section>
+        <section class="connection-note" aria-label="Connection status"><span class="connection-dot" aria-hidden="true"></span><p><strong>Demo readings are on.</strong> Real soil updates will appear here after the ESP32 is connected.</p></section>
+      </div>
     </main>
-    <dialog class="settings-dialog" id="settings-dialog" aria-labelledby="settings-title"><form method="dialog"><button class="close-button" value="cancel" aria-label="Close settings">×</button><p class="eyebrow">MAKE IT YOURS</p><h2 id="settings-title">Meet your companion</h2><label for="name-input">Companion name</label><input id="name-input" maxlength="18" value="Sprout" autocomplete="off" /><fieldset><legend>Pot colour</legend><div class="pot-swatches"><button class="swatch terracotta is-selected" data-pot="terracotta" type="button" aria-label="Terracotta pot"></button><button class="swatch moss" data-pot="moss" type="button" aria-label="Moss green pot"></button><button class="swatch lilac" data-pot="lilac" type="button" aria-label="Lilac pot"></button></div></fieldset><button class="pixel-button full-width" id="save-settings" value="default">Save companion</button></form></dialog>
-    <template id="toast-template"><div class="toast" role="status"><span aria-hidden="true">✦</span><p></p></div></template>
+
+    <dialog class="settings-dialog" id="settings-dialog" aria-labelledby="settings-title"><form method="dialog"><button class="close-button" value="cancel" aria-label="Close settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button><h2 id="settings-title">Make Sprout yours</h2><p class="dialog-intro">A name and pot colour are saved on this phone.</p><label for="name-input">Companion name</label><input id="name-input" maxlength="18" value="Sprout" autocomplete="off" /><fieldset><legend>Pot colour</legend><div class="pot-swatches"><button class="swatch terracotta is-selected" data-pot="terracotta" type="button" aria-label="Terracotta pot" aria-pressed="true"></button><button class="swatch moss" data-pot="moss" type="button" aria-label="Moss green pot" aria-pressed="false"></button><button class="swatch lilac" data-pot="lilac" type="button" aria-label="Lilac pot" aria-pressed="false"></button></div></fieldset><button class="primary-button full-width" id="save-settings" value="default">Save companion</button></form></dialog>
+    <template id="toast-template"><div class="toast" role="status" aria-live="polite"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M14 24V12m0 3C8 15 5 11 5 5c6 0 9 3 9 9m0 1c6 0 9-4 9-10-6 0-9 3-9 9" /></svg><p></p></div></template>
     <script src="./app.js"></script>
   </body>
 </html>
