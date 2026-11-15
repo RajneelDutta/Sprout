@@ -10,6 +10,9 @@ const initialState = {
   latestObservedAt: null,
   connection: "loading",
   hasLiveData: false,
+  helloCount: 0,
+  sawDrySoil: false,
+  completedDryDown: false,
 };
 
 let saved = null;
@@ -33,6 +36,11 @@ const state = {
     (Number.isInteger(saved?.lastWateredDays)
       ? new Date(Date.now() - saved.lastWateredDays * 86400000).toISOString()
       : null),
+  helloCount: Number.isInteger(saved?.helloCount)
+    ? Math.max(0, saved.helloCount)
+    : 0,
+  sawDrySoil: saved?.sawDrySoil === true,
+  completedDryDown: saved?.completedDryDown === true,
 };
 
 const elements = {
@@ -65,7 +73,13 @@ const elements = {
   retryButton: document.querySelector("#retry-button"),
   notificationButton: document.querySelector("#notification-button"),
   notificationCopy: document.querySelector("#alert-setting-copy"),
+  helloButton: document.querySelector("#hello-button"),
+  roomProgressLabel: document.querySelector("#room-progress-label"),
+  roomNextHint: document.querySelector("#room-next-hint"),
+  helloButtonLabel: document.querySelector("#hello-button span"),
 };
+
+let helloTimer = null;
 
 let serviceWorkerRegistration = null;
 
@@ -300,6 +314,9 @@ function persistPreferences() {
       name: state.name,
       pot: state.pot,
       lastWateredAt: state.lastWateredAt,
+      helloCount: state.helloCount,
+      sawDrySoil: state.sawDrySoil,
+      completedDryDown: state.completedDryDown,
     }),
   );
   localStorage.removeItem("sprout-demo-state");
@@ -321,6 +338,26 @@ function wateringCopy() {
   );
   if (days === 0) return "You watered today";
   return "You watered " + days + " day" + (days === 1 ? "" : "s") + " ago";
+}
+
+function roomState() {
+  const cushion = state.helloCount >= 3;
+  const note = Boolean(state.lastWateredAt);
+  const charm = state.readings.length >= 12;
+  const pebble = state.completedDryDown;
+  const count = 1 + [cushion, note, charm, pebble].filter(Boolean).length;
+  let next = "Keep checking in while Sprout learns this pot.";
+  if (!cushion) {
+    const left = 3 - state.helloCount;
+    next = "Say hello " + left + " more time" + (left === 1 ? "" : "s") + " to wake the cushion.";
+  } else if (!charm) {
+    next = Math.max(0, 12 - state.readings.length) + " more real readings will wake the sun charm.";
+  } else if (!pebble) {
+    next = "A healthy dry-down and recovery will reveal the pebble.";
+  } else {
+    next = "The windowsill is awake. More tiny room things can come later.";
+  }
+  return { cushion, note, charm, pebble, count, next };
 }
 
 function updateConnection() {
@@ -365,6 +402,8 @@ function render() {
   elements.card.dataset.state = kind;
   elements.card.dataset.pot = state.pot;
   elements.name.textContent = state.name || "Sprout";
+  elements.helloButtonLabel.textContent =
+    "Say hi to " + (state.name || "Sprout");
   elements.message.textContent = copy[1];
   elements.status.textContent = copy[0];
   elements.screenTitle.textContent = copy[2];
@@ -407,12 +446,22 @@ function render() {
     swatch.setAttribute("aria-pressed", String(selected));
   });
 
+  const room = roomState();
+  elements.card.classList.toggle("has-cushion", room.cushion);
+  elements.card.classList.toggle("has-note", room.note);
+  elements.card.classList.toggle("has-charm", room.charm);
+  elements.card.classList.toggle("has-pebble", room.pebble);
+  elements.roomProgressLabel.textContent =
+    room.count + " of 5 room things awake";
+  elements.roomNextHint.textContent = room.next;
+
   updateConnection();
   updateChart();
   persistPreferences();
 }
 
 function showToast(message) {
+  document.querySelector(".toast")?.remove();
   const toast = document
     .querySelector("#toast-template")
     .content.firstElementChild.cloneNode(true);
@@ -449,6 +498,10 @@ async function loadLiveReadings({ announceFailure = false } = {}) {
     state.latestObservedAt = payload.latest.observedAt;
     state.lastReadingMinutes = readingAgeMinutes(state.latestObservedAt);
     state.hasLiveData = true;
+    if (state.moisture < 35) state.sawDrySoil = true;
+    if (state.sawDrySoil && state.moisture >= 45) {
+      state.completedDryDown = true;
+    }
     state.connection =
       state.lastReadingMinutes > 180 ? "error" : "live";
     render();
@@ -485,6 +538,29 @@ elements.waterButton.addEventListener("click", () => {
     (state.name || "Sprout") +
       " saved the watering moment. The sensor will confirm the change.",
   );
+});
+
+elements.helloButton.addEventListener("click", () => {
+  const cushionWasLocked = state.helloCount < 3;
+  state.helloCount += 1;
+  elements.card.classList.remove("is-greeting");
+  window.clearTimeout(helloTimer);
+  requestAnimationFrame(() => elements.card.classList.add("is-greeting"));
+  render();
+  if (
+    navigator.vibrate &&
+    !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    navigator.vibrate(8);
+  }
+  showToast(
+    cushionWasLocked && state.helloCount === 3
+      ? "A tiny cushion woke up on " + (state.name || "Sprout") + "’s windowsill."
+      : (state.name || "Sprout") + " rustled a hello back.",
+  );
+  helloTimer = window.setTimeout(() => {
+    elements.card.classList.remove("is-greeting");
+  }, 760);
 });
 
 document
