@@ -63,7 +63,111 @@ const elements = {
   historyChip: document.querySelector("#history-chip"),
   appShell: document.querySelector("#app-shell"),
   retryButton: document.querySelector("#retry-button"),
+  notificationButton: document.querySelector("#notification-button"),
+  notificationCopy: document.querySelector("#alert-setting-copy"),
 };
+
+let serviceWorkerRegistration = null;
+
+function urlBase64ToUint8Array(value) {
+  const padding = "=".repeat((4 - (value.length % 4)) % 4);
+  const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(base64);
+  return Uint8Array.from([...raw].map((character) => character.charCodeAt(0)));
+}
+
+function pushIsSupported() {
+  return (
+    "serviceWorker" in navigator &&
+    "PushManager" in window &&
+    "Notification" in window
+  );
+}
+
+async function updateNotificationSetting() {
+  if (!elements.notificationButton) return;
+  if (!pushIsSupported()) {
+    elements.notificationButton.disabled = true;
+    elements.notificationButton.textContent = "Not available";
+    elements.notificationCopy.textContent =
+      "Open Sprout from your iPhone Home Screen on iOS 16.4 or newer.";
+    return;
+  }
+
+  serviceWorkerRegistration ||= await navigator.serviceWorker.ready;
+  const subscription = await serviceWorkerRegistration.pushManager.getSubscription();
+  if (Notification.permission === "denied") {
+    elements.notificationButton.disabled = true;
+    elements.notificationButton.textContent = "Blocked";
+    elements.notificationCopy.textContent =
+      "Notifications are blocked. You can allow them in iPhone Settings.";
+  } else if (subscription) {
+    elements.notificationButton.disabled = false;
+    elements.notificationButton.textContent = "Alerts on";
+    elements.notificationButton.dataset.enabled = "true";
+    elements.notificationCopy.textContent =
+      "Sprout will nudge you when moisture falls below 35%.";
+  } else {
+    elements.notificationButton.disabled = false;
+    elements.notificationButton.textContent = "Enable alerts";
+    elements.notificationButton.dataset.enabled = "false";
+    elements.notificationCopy.textContent =
+      "Get a notification when moisture falls below 35%.";
+  }
+}
+
+async function toggleNotifications() {
+  elements.notificationButton.disabled = true;
+  try {
+    serviceWorkerRegistration ||= await navigator.serviceWorker.ready;
+    const existing = await serviceWorkerRegistration.pushManager.getSubscription();
+    if (existing) {
+      await fetch("/api/notifications", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ subscription: existing.toJSON(), deviceId: "monstera-01" }),
+      });
+      await existing.unsubscribe();
+      showToast("Thirsty alerts are off on this phone.");
+      await updateNotificationSetting();
+      return;
+    }
+
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") {
+      await updateNotificationSetting();
+      showToast("Sprout can’t send alerts without notification permission.");
+      return;
+    }
+
+    const configResponse = await fetch("/api/notifications", { cache: "no-store" });
+    if (!configResponse.ok) throw new Error("Notification service is not configured");
+    const { publicKey } = await configResponse.json();
+    const subscription = await serviceWorkerRegistration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(publicKey),
+    });
+    const saveResponse = await fetch("/api/notifications", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        subscription: subscription.toJSON(),
+        deviceId: "monstera-01",
+        sendWelcome: true,
+      }),
+    });
+    if (!saveResponse.ok) {
+      await subscription.unsubscribe();
+      throw new Error("Notification subscription could not be saved");
+    }
+    await updateNotificationSetting();
+    showToast("Thirsty alerts are on. A test notification is on its way.");
+  } catch (error) {
+    console.error("Notification setup failed", error);
+    elements.notificationButton.disabled = false;
+    showToast("Sprout couldn’t turn alerts on yet. Please try again.");
+  }
+}
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
@@ -416,6 +520,17 @@ elements.retryButton.addEventListener("click", () => {
   render();
   loadLiveReadings({ announceFailure: true });
 });
+elements.notificationButton?.addEventListener("click", toggleNotifications);
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker
+    .register("/sw.js")
+    .then((registration) => {
+      serviceWorkerRegistration = registration;
+      return updateNotificationSetting();
+    })
+    .catch((error) => console.error("Service worker registration failed", error));
+}
 
 render();
 loadLiveReadings();

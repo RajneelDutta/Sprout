@@ -1,6 +1,5 @@
-.DS_Store
-.env
-.env.local
-.vercel
+node_modules/
+.env*
 .taste-skill/
+.DS_Store
 firmware/monstera_node/secrets.h

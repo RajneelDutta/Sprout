@@ -1,3 +1,15 @@
+import { processMoistureAlert } from "../lib/push.js";
+
+const calibration = { dryAdc: 2800, wetAdc: 1735 };
+
+function rawToPercent(rawAdc) {
+  const percentage =
+    ((calibration.dryAdc - rawAdc) /
+      (calibration.dryAdc - calibration.wetAdc)) *
+    100;
+  return Math.round(Math.max(0, Math.min(100, percentage)));
+}
+
 export default async function handler(request, response) {
   if (request.method !== "GET" && request.method !== "POST") {
     response.setHeader("Allow", "GET, POST");
@@ -128,6 +140,15 @@ export default async function handler(request, response) {
     if (!reading?.id || !reading?.observed_at) {
       console.error("Supabase insert returned an unexpected response");
       return response.status(502).json({ error: "reading_storage_failed" });
+    }
+
+    try {
+      await processMoistureAlert({
+        deviceId,
+        moisture: rawToPercent(rawAdc),
+      });
+    } catch (error) {
+      console.error("Moisture notification check failed", error);
     }
 
     return response

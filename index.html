@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#f4f8f0" />
     <meta name="description" content="A tiny pixel companion for one real Monstera." />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/assets/sprout-icon.svg" />
     <title>Sprout: your Monstera companion</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -59,7 +63,7 @@
       </div>
     </main>
 
-    <dialog class="settings-dialog" id="settings-dialog" aria-labelledby="settings-title"><form method="dialog"><button class="close-button" value="cancel" aria-label="Close settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button><h2 id="settings-title">Make Sprout yours</h2><p class="dialog-intro">A name and pot colour are saved on this phone.</p><label for="name-input">Companion name</label><input id="name-input" maxlength="18" value="Sprout" autocomplete="off" /><fieldset><legend>Pot colour</legend><div class="pot-swatches"><button class="swatch terracotta is-selected" data-pot="terracotta" type="button" aria-label="Terracotta pot" aria-pressed="true"></button><button class="swatch moss" data-pot="moss" type="button" aria-label="Moss green pot" aria-pressed="false"></button><button class="swatch lilac" data-pot="lilac" type="button" aria-label="Lilac pot" aria-pressed="false"></button></div></fieldset><button class="primary-button full-width" id="save-settings" value="default">Save companion</button></form></dialog>
+    <dialog class="settings-dialog" id="settings-dialog" aria-labelledby="settings-title"><form method="dialog"><button class="close-button" value="cancel" aria-label="Close settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button><h2 id="settings-title">Make Sprout yours</h2><p class="dialog-intro">A name and pot colour are saved on this phone.</p><label for="name-input">Companion name</label><input id="name-input" maxlength="18" value="Sprout" autocomplete="off" /><fieldset><legend>Pot colour</legend><div class="pot-swatches"><button class="swatch terracotta is-selected" data-pot="terracotta" type="button" aria-label="Terracotta pot" aria-pressed="true"></button><button class="swatch moss" data-pot="moss" type="button" aria-label="Moss green pot" aria-pressed="false"></button><button class="swatch lilac" data-pot="lilac" type="button" aria-label="Lilac pot" aria-pressed="false"></button></div></fieldset><section class="alert-setting" aria-labelledby="alert-setting-title"><div><h3 id="alert-setting-title">Thirsty alerts</h3><p id="alert-setting-copy">Get a notification when moisture falls below 35%.</p></div><button class="secondary-button" id="notification-button" type="button">Enable alerts</button></section><button class="primary-button full-width" id="save-settings" value="default">Save companion</button></form></dialog>
     <template id="toast-template"><div class="toast" role="status" aria-live="polite"><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M14 24V12m0 3C8 15 5 11 5 5c6 0 9 3 9 9m0 1c6 0 9-4 9-10-6 0-9 3-9 9" /></svg><p></p></div></template>
     <script src="./app.js"></script>
   </body>

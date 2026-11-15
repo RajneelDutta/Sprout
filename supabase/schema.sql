@@ -13,5 +13,28 @@ create table if not exists public.watering_events (
 );
 alter table public.plant_readings enable row level security;
 alter table public.watering_events enable row level security;
+
+create table if not exists public.push_subscriptions (
+  endpoint text primary key,
+  p256dh text not null,
+  auth text not null,
+  device_id text not null default 'monstera-01',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists push_subscriptions_device_id_idx on public.push_subscriptions (device_id);
+
+create table if not exists public.notification_state (
+  device_id text primary key,
+  dry_active boolean not null default false,
+  last_dry_alert_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.push_subscriptions enable row level security;
+alter table public.notification_state enable row level security;
+
+grant select, insert, update, delete on table public.push_subscriptions to service_role;
+grant select, insert, update on table public.notification_state to service_role;
 -- The ESP32 writes through the Vercel function using the service-role key.
 -- Add authenticated policies for the signed-in plant keeper before enabling live browser reads.

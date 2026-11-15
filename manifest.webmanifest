@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Sprout Monstera",
+  "short_name": "Sprout",
+  "description": "A tiny pixel companion for one real Monstera.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f8f0",
+  "theme_color": "#f4f8f0",
+  "icons": [
+    {
+      "src": "/assets/sprout-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
