@@ -15,3 +15,5 @@ This file overrides the broader generated master for the companion home screen.
 - Living-room idea: real sensor history and gentle companion interactions gradually wake a pixel windowsill behind Sprout.
 - Room unlocks reward observation and continuity, never watering frequency: hello cushion, first-care note, reading-count sun charm, and healthy dry-down pebble.
 - The hello interaction is ephemeral and must never override the live sensor-derived plant state.
+- Predictions are framed as the next time to check the soil, never as an instruction to water, and remain hidden behind an insufficient-data state until six readings span four hours.
+- Care notes live beneath the real moisture history; watering syncs to the pot while leaf milestones remain local until photo storage and user authentication exist.

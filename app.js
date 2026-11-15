@@ -1,3 +1,5 @@
+import { estimateNextCheck } from "./lib/prediction.js";
+
 const calibration = { dryAdc: 2800, wetAdc: 1735 };
 const initialState = {
   name: "Sprout",
@@ -13,6 +15,8 @@ const initialState = {
   helloCount: 0,
   sawDrySoil: false,
   completedDryDown: false,
+  wateringEvents: [],
+  leafEvents: [],
 };
 
 let saved = null;
@@ -41,6 +45,9 @@ const state = {
     : 0,
   sawDrySoil: saved?.sawDrySoil === true,
   completedDryDown: saved?.completedDryDown === true,
+  leafEvents: Array.isArray(saved?.leafEvents)
+    ? saved.leafEvents.filter((event) => event?.id && event?.observedAt).slice(0, 24)
+    : [],
 };
 
 const elements = {
@@ -77,6 +84,14 @@ const elements = {
   roomProgressLabel: document.querySelector("#room-progress-label"),
   roomNextHint: document.querySelector("#room-next-hint"),
   helloButtonLabel: document.querySelector("#hello-button span"),
+  nextCheck: document.querySelector("#next-check"),
+  careJournal: document.querySelector("#care-journal"),
+  journalEmpty: document.querySelector("#journal-empty"),
+  leafDialog: document.querySelector("#leaf-dialog"),
+  leafDate: document.querySelector("#leaf-date"),
+  leafStage: document.querySelector("#leaf-stage"),
+  leafNote: document.querySelector("#leaf-note"),
+  leafButton: document.querySelector("#leaf-button"),
 };
 
 let helloTimer = null;
@@ -317,6 +332,7 @@ function persistPreferences() {
       helloCount: state.helloCount,
       sawDrySoil: state.sawDrySoil,
       completedDryDown: state.completedDryDown,
+      leafEvents: state.leafEvents,
     }),
   );
   localStorage.removeItem("sprout-demo-state");
@@ -338,6 +354,101 @@ function wateringCopy() {
   );
   if (days === 0) return "You watered today";
   return "You watered " + days + " day" + (days === 1 ? "" : "s") + " ago";
+}
+
+function relativeDate(value) {
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) return "Unknown date";
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  const eventDay = new Date(timestamp);
+  eventDay.setHours(0, 0, 0, 0);
+  const days = Math.round((start - eventDay) / 86400000);
+  if (days === 0) return "Today";
+  if (days === 1) return "Yesterday";
+  return new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" }).format(
+    new Date(timestamp),
+  );
+}
+
+function nextCheckCopy() {
+  if (!state.hasLiveData || state.lastReadingMinutes > 180) {
+    return "Reconnect Sprout before trusting an estimate.";
+  }
+  const prediction = estimateNextCheck(
+    state.readings.map((moisture, index) => ({
+      moisture,
+      observedAt: state.observedAt[index],
+    })),
+  );
+  if (prediction.status === "check_now") {
+    return "The soil is low. Feel the top 3–5 cm now before deciding to water.";
+  }
+  if (prediction.status === "estimate") {
+    const hours = prediction.hoursUntilThreshold;
+    if (hours < 24) return "Likely next soil check in about " + Math.max(1, Math.round(hours)) + " hours.";
+    const days = Math.max(1, Math.round(hours / 24));
+    return "Likely next soil check in about " + days + " day" + (days === 1 ? "" : "s") + ".";
+  }
+  if (prediction.status === "no_decline") {
+    return "The soil is not drying consistently yet, so there’s no useful estimate.";
+  }
+  return "I need at least 6 readings over 4 hours before I can estimate.";
+}
+
+function journalEvents() {
+  const events = state.wateringEvents.map((event) => ({
+    id: "water-" + event.id,
+    kind: "Watered",
+    observedAt: event.wateredAt,
+    detail: event.note || "Watering saved from this pot.",
+  }));
+  if (
+    state.lastWateredAt &&
+    !events.some(
+      (event) => Math.abs(Date.parse(event.observedAt) - Date.parse(state.lastWateredAt)) < 300000,
+    )
+  ) {
+    events.push({
+      id: "water-local",
+      kind: "Watered",
+      observedAt: state.lastWateredAt,
+      detail: "Saved on this phone.",
+    });
+  }
+  state.leafEvents.forEach((event) => {
+    events.push({
+      id: "leaf-" + event.id,
+      kind: "New leaf · " + event.stage,
+      observedAt: event.observedAt,
+      detail: event.note || "A new Monstera leaf joined the room.",
+    });
+  });
+  return events
+    .filter((event) => Number.isFinite(Date.parse(event.observedAt)))
+    .sort((a, b) => Date.parse(b.observedAt) - Date.parse(a.observedAt))
+    .slice(0, 3);
+}
+
+function updateJournal() {
+  const events = journalEvents();
+  elements.careJournal.replaceChildren();
+  elements.journalEmpty.hidden = events.length > 0;
+  events.forEach((event) => {
+    const item = document.createElement("li");
+    item.className = "care-event";
+    const copy = document.createElement("div");
+    const title = document.createElement("strong");
+    title.textContent = event.kind;
+    const detail = document.createElement("span");
+    detail.textContent = event.detail;
+    const date = document.createElement("time");
+    date.dateTime = event.observedAt;
+    date.textContent = relativeDate(event.observedAt);
+    copy.append(title, detail);
+    item.append(copy, date);
+    elements.careJournal.append(item);
+  });
 }
 
 function roomState() {
@@ -454,6 +565,8 @@ function render() {
   elements.roomProgressLabel.textContent =
     room.count + " of 5 room things awake";
   elements.roomNextHint.textContent = room.next;
+  elements.nextCheck.textContent = nextCheckCopy();
+  updateJournal();
 
   updateConnection();
   updateChart();
@@ -516,9 +629,27 @@ async function loadLiveReadings({ announceFailure = false } = {}) {
   }
 }
 
-elements.waterButton.addEventListener("click", () => {
+async function loadWateringEvents() {
+  try {
+    const response = await fetch("/api/watering-events?deviceId=monstera-01&limit=12", {
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error("Watering-event request failed");
+    const payload = await response.json();
+    state.wateringEvents = Array.isArray(payload.events) ? payload.events : [];
+    if (state.wateringEvents[0]?.wateredAt) {
+      state.lastWateredAt = state.wateringEvents[0].wateredAt;
+    }
+    render();
+  } catch (error) {
+    console.error("Watering journal load failed", error);
+  }
+}
+
+elements.waterButton.addEventListener("click", async () => {
   elements.waterButton.disabled = true;
-  state.lastWateredAt = new Date().toISOString();
+  const wateredAt = new Date().toISOString();
+  state.lastWateredAt = wateredAt;
   render();
   elements.card.classList.remove("is-celebrating");
   requestAnimationFrame(() =>
@@ -526,7 +657,6 @@ elements.waterButton.addEventListener("click", () => {
   );
   window.setTimeout(() => {
     elements.card.classList.remove("is-celebrating");
-    elements.waterButton.disabled = false;
   }, 720);
   if (
     navigator.vibrate &&
@@ -534,10 +664,32 @@ elements.waterButton.addEventListener("click", () => {
   ) {
     navigator.vibrate(10);
   }
-  showToast(
-    (state.name || "Sprout") +
-      " saved the watering moment. The sensor will confirm the change.",
-  );
+  try {
+    const response = await fetch("/api/watering-events", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ deviceId: "monstera-01", wateredAt }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (response.status === 409 && payload.latest) {
+      state.lastWateredAt = payload.latest.wateredAt;
+      showToast("Watering was already logged recently, so I kept one entry.");
+    } else if (!response.ok || !payload.event) {
+      throw new Error("Watering event could not be synced");
+    } else {
+      state.wateringEvents = [payload.event, ...state.wateringEvents];
+      showToast(
+        (state.name || "Sprout") +
+          " saved the watering moment. The sensor will confirm the change.",
+      );
+    }
+  } catch (error) {
+    console.error("Watering journal save failed", error);
+    showToast("Watering is saved on this phone; cloud sync can retry later.");
+  } finally {
+    elements.waterButton.disabled = false;
+    render();
+  }
 });
 
 elements.helloButton.addEventListener("click", () => {
@@ -597,6 +749,31 @@ elements.retryButton.addEventListener("click", () => {
   loadLiveReadings({ announceFailure: true });
 });
 elements.notificationButton?.addEventListener("click", toggleNotifications);
+elements.leafButton.addEventListener("click", () => {
+  const today = new Date().toISOString().slice(0, 10);
+  elements.leafDate.value = today;
+  elements.leafDate.max = today;
+  elements.leafStage.value = "Just unfurling";
+  elements.leafNote.value = "";
+  elements.leafDialog.showModal();
+});
+document.querySelector("#close-leaf-dialog").addEventListener("click", () => {
+  elements.leafDialog.close();
+});
+document.querySelector("#leaf-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const observedAt = new Date(elements.leafDate.value + "T12:00:00").toISOString();
+  state.leafEvents.unshift({
+    id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+    observedAt,
+    stage: elements.leafStage.value,
+    note: elements.leafNote.value.trim().slice(0, 140),
+  });
+  state.leafEvents = state.leafEvents.slice(0, 24);
+  elements.leafDialog.close();
+  render();
+  showToast("A new leaf joined Sprout’s care story.");
+});
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker
@@ -610,4 +787,5 @@ if ("serviceWorker" in navigator) {
 
 render();
 loadLiveReadings();
+loadWateringEvents();
 window.setInterval(loadLiveReadings, 60000);

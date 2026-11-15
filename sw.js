@@ -1,5 +1,12 @@
-const CACHE_NAME = "sprout-shell-v1";
-const APP_SHELL = ["/", "/styles.css", "/app.js", "/manifest.webmanifest", "/assets/sprout-icon.svg"];
+const CACHE_NAME = "sprout-shell-v2";
+const APP_SHELL = [
+  "/",
+  "/styles.css",
+  "/app.js",
+  "/lib/prediction.js",
+  "/manifest.webmanifest",
+  "/assets/sprout-icon.svg",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
