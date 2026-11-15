@@ -6,7 +6,7 @@ This file overrides the broader generated master for the companion home screen.
 - One question: “How is my Monstera doing right now?”
 - Face: a garden-sage companion stage with the real pixel Monstera as the dominant object.
 - Signature interaction: logging a watering moment changes the companion’s expression, copy, moisture story, and response.
-- Typography: Instrument Sans for interface text; Instrument Serif only for the daily status greeting.
+- Typography: Instrument Sans throughout, using weight and spacing—not a second family—for hierarchy.
 - Ground/surface/accent: `#f4f8f0` / `#ffffff` / `#1b6e66`.
 - Chrome stays neutral; green is reserved for moisture data, status, and the single primary action.
 - Panels use flat tonal separation or quiet borders; shadows are reserved for the dialog and toast.

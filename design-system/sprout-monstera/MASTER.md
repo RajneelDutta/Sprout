@@ -40,15 +40,12 @@
 
 ### Typography
 
-- **Heading Font:** Fredoka
-- **Body Font:** Nunito
-- **Mood:** playful, friendly, fun, creative, warm, approachable
-- **Google Fonts:** [Fredoka + Nunito](https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@300;400;500;600;700&display=swap)
+- **Heading Font:** Instrument Sans
+- **Body Font:** Instrument Sans
+- **Mood:** playful, calm, friendly, and cohesive
+- **Google Fonts:** [Instrument Sans](https://fonts.google.com/specimen/Instrument+Sans)
 
-**CSS Import:**
-```css
-@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@300;400;500;600;700&display=swap');
-```
+Use one family throughout. Hierarchy comes from the 400/500/600 weight range and a compact type scale.
 
 ### Spacing Variables
 
