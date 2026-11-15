@@ -110,11 +110,7 @@ void setup() {
   delay(500);
 
   analogReadResolution(12);
-#if defined(ADC_11db)
   analogSetPinAttenuation(config::soilPin, ADC_11db);
-#else
-  analogSetPinAttenuation(config::soilPin, ADC_ATTEN_DB_11);
-#endif
   pinMode(config::soilPin, INPUT);
 
   Serial.println();
