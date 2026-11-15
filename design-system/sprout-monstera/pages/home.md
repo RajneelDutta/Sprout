@@ -17,3 +17,4 @@ This file overrides the broader generated master for the companion home screen.
 - Daily play includes hello, leaf taps, gentle dusting, and pot rotation. These are ephemeral Tamagotchi interactions and must never alter the live sensor-derived plant state.
 - Predictions are framed as the next time to check the soil, never as an instruction to water, and remain hidden behind an insufficient-data state until six readings span four hours.
 - The care journal and leaf milestone UI are parked; the screen stays focused on live moisture, prediction, achievements, and play.
+- Holiday mode is an observational state for unattended trips: it shows return timing and departure readiness, keeps alerts factual, and never implies that remote watering is available.

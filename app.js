@@ -16,6 +16,7 @@ const initialState = {
   discoveredInteractions: [],
   dailyStreak: 0,
   lastDailyCheckIn: null,
+  holidayUntil: null,
   sawDrySoil: false,
   completedDryDown: false,
   wateringEvents: [],
@@ -52,6 +53,8 @@ const state = {
   dailyStreak: Number.isInteger(saved?.dailyStreak) ? Math.max(0, saved.dailyStreak) : 0,
   lastDailyCheckIn:
     typeof saved?.lastDailyCheckIn === "string" ? saved.lastDailyCheckIn : null,
+  holidayUntil:
+    typeof saved?.holidayUntil === "string" ? saved.holidayUntil : null,
   sawDrySoil: saved?.sawDrySoil === true,
   completedDryDown: saved?.completedDryDown === true,
 };
@@ -92,6 +95,13 @@ const elements = {
   helloButtonLabel: document.querySelector("#hello-button span"),
   dailyActions: document.querySelectorAll("[data-interaction]"),
   nextCheck: document.querySelector("#next-check"),
+  holidayBanner: document.querySelector("#holiday-banner"),
+  holidayStatus: document.querySelector("#holiday-status"),
+  holidayReadiness: document.querySelector("#holiday-readiness"),
+  holidayReviewButton: document.querySelector("#holiday-review-button"),
+  holidayReturn: document.querySelector("#holiday-return"),
+  holidayButton: document.querySelector("#holiday-button"),
+  holidaySettingCopy: document.querySelector("#holiday-setting-copy"),
 };
 
 let helloTimer = null;
@@ -183,6 +193,7 @@ async function toggleNotifications() {
         subscription: subscription.toJSON(),
         deviceId: "monstera-01",
         plantName: state.name || "Sprout",
+        holidayUntil: state.holidayUntil,
         sendWelcome: true,
       }),
     });
@@ -199,7 +210,7 @@ async function toggleNotifications() {
   }
 }
 
-async function syncNotificationName() {
+async function syncNotificationPreferences() {
   if (!pushIsSupported() || Notification.permission !== "granted") return;
   serviceWorkerRegistration ||= await navigator.serviceWorker.ready;
   const subscription = await serviceWorkerRegistration.pushManager.getSubscription();
@@ -211,6 +222,7 @@ async function syncNotificationName() {
       subscription: subscription.toJSON(),
       deviceId: "monstera-01",
       plantName: state.name || "Sprout",
+      holidayUntil: state.holidayUntil,
     }),
   });
 }
@@ -350,6 +362,7 @@ function persistPreferences() {
       discoveredInteractions: state.discoveredInteractions,
       dailyStreak: state.dailyStreak,
       lastDailyCheckIn: state.lastDailyCheckIn,
+      holidayUntil: state.holidayUntil,
       sawDrySoil: state.sawDrySoil,
       completedDryDown: state.completedDryDown,
     }),
@@ -411,6 +424,36 @@ function localDay(offsetDays = 0) {
 
 function checkedInToday() {
   return state.lastDailyCheckIn === localDay();
+}
+
+function holidayIsActive() {
+  return Boolean(state.holidayUntil && state.holidayUntil > localDay());
+}
+
+function holidayDaysLeft() {
+  if (!holidayIsActive()) return 0;
+  const today = new Date(localDay() + "T12:00:00");
+  const until = new Date(state.holidayUntil + "T12:00:00");
+  return Math.max(0, Math.ceil((until - today) / 86400000));
+}
+
+function formatHolidayDate(value) {
+  return new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" }).format(
+    new Date(value + "T12:00:00"),
+  );
+}
+
+function holidayReadinessCopy() {
+  if (!state.hasLiveData || state.lastReadingMinutes > 180) {
+    return "Check the ESP32 power and Wi-Fi before you leave.";
+  }
+  if (state.moisture < 35) {
+    return "Soil is reading low. Feel the top 3–5 cm before deciding whether to water.";
+  }
+  if (state.moisture < 45) {
+    return "Soil is approaching the check line. Keep the plant in cooler indirect light.";
+  }
+  return `Ready for holiday—soil moisture is ${state.moisture}%. No extra water needed.`;
 }
 
 function interactionDoneToday(action) {
@@ -538,6 +581,19 @@ function render() {
     button.setAttribute("aria-pressed", String(done));
   });
   elements.nextCheck.textContent = nextCheckCopy();
+  const onHoliday = holidayIsActive();
+  elements.holidayBanner.hidden = !onHoliday;
+  if (onHoliday) {
+    const days = holidayDaysLeft();
+    elements.holidayStatus.textContent =
+      "Holiday mode · until " + formatHolidayDate(state.holidayUntil) +
+      (days ? ` · ${days} day${days === 1 ? "" : "s"} left` : "");
+    elements.holidayReadiness.textContent = holidayReadinessCopy();
+  }
+  elements.holidayButton.textContent = onHoliday ? "End holiday mode" : "Start holiday mode";
+  elements.holidaySettingCopy.textContent = onHoliday
+    ? "Monitoring only. There is no automatic watering and alerts are for awareness."
+    : "Monitor moisture and sensor health while you’re away. There is no automatic watering.";
 
   updateConnection();
   updateChart();
@@ -710,6 +766,8 @@ document
   .querySelector("#settings-button")
   .addEventListener("click", () => {
     elements.nameInput.value = state.name;
+    elements.holidayReturn.min = localDay(1);
+    elements.holidayReturn.value = holidayIsActive() ? state.holidayUntil : localDay(11);
     elements.dialog.showModal();
   });
 document
@@ -726,11 +784,34 @@ document
   .addEventListener("click", () => {
     state.name = elements.nameInput.value.trim() || "Sprout";
     render();
-    syncNotificationName().catch((error) =>
+    syncNotificationPreferences().catch((error) =>
       console.error("Notification name sync failed", error),
     );
     showToast("Your companion has a fresh look.");
   });
+elements.holidayReviewButton.addEventListener("click", () => {
+  elements.nameInput.value = state.name;
+  elements.holidayReturn.min = localDay(1);
+  elements.holidayReturn.value = state.holidayUntil || localDay(11);
+  elements.dialog.showModal();
+});
+elements.holidayButton.addEventListener("click", () => {
+  if (holidayIsActive()) {
+    state.holidayUntil = null;
+    showToast("Holiday mode is off. Welcome back.");
+  } else if (!elements.holidayReturn.value) {
+    elements.holidayReturn.focus();
+    showToast("Choose when you expect to return.");
+    return;
+  } else {
+    state.holidayUntil = elements.holidayReturn.value;
+    showToast("Holiday mode is on. Sprout will keep watch while you’re away.");
+  }
+  render();
+  syncNotificationPreferences().catch((error) =>
+    console.error("Holiday notification sync failed", error),
+  );
+});
 
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") {

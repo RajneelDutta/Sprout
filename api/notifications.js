@@ -31,6 +31,17 @@ function plantName(value) {
   return clean.length >= 1 && clean.length <= 24 ? clean : null;
 }
 
+function holidayUntil(value) {
+  if (value === undefined) return undefined;
+  if (value === null || value === "") return null;
+  if (typeof value !== "string") return false;
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) return false;
+  const now = Date.now();
+  if (timestamp <= now || timestamp > now + 90 * 86400000) return false;
+  return new Date(timestamp).toISOString();
+}
+
 export default async function handler(request, response) {
   response.setHeader("Cache-Control", "no-store");
   if (request.method === "GET") {
@@ -60,8 +71,12 @@ export default async function handler(request, response) {
   if (!validSubscription(subscription) || !/^[a-zA-Z0-9_-]{1,64}$/.test(deviceId)) {
     return response.status(400).json({ error: "invalid_subscription" });
   }
-  const name = plantName(body.plantName);
+  const name = request.method === "POST" ? plantName(body.plantName) : "Sprout";
   if (!name) return response.status(400).json({ error: "invalid_plant_name" });
+  const holiday = request.method === "POST" ? holidayUntil(body.holidayUntil) : undefined;
+  if (holiday === false) {
+    return response.status(400).json({ error: "holiday_until_must_be_a_future_date_within_90_days" });
+  }
 
   try {
     const endpointFilter = encodeURIComponent(subscription.endpoint);
@@ -84,6 +99,7 @@ export default async function handler(request, response) {
         auth: subscription.keys.auth,
         device_id: deviceId,
         plant_name: name,
+        ...(holiday !== undefined ? { holiday_until: holiday } : {}),
         updated_at: new Date().toISOString(),
       }),
     });

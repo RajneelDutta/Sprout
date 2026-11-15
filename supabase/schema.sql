@@ -23,10 +23,12 @@ create table if not exists public.push_subscriptions (
   auth text not null,
   device_id text not null default 'monstera-01',
   plant_name text not null default 'Sprout',
+  holiday_until timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 alter table public.push_subscriptions add column if not exists plant_name text not null default 'Sprout';
+alter table public.push_subscriptions add column if not exists holiday_until timestamptz;
 create index if not exists push_subscriptions_device_id_idx on public.push_subscriptions (device_id);
 
 create table if not exists public.notification_state (
