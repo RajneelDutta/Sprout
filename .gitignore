@@ -3,3 +3,4 @@
 .env.local
 .vercel
 .taste-skill/
+firmware/monstera_node/secrets.h

@@ -34,8 +34,9 @@ away from watering splashes.
 1. Install Arduino IDE 2.x and add the Espressif ESP32 board package.
 2. Select ESP32 Dev Module and the USB serial port.
 3. Open firmware/monstera_node/monstera_node.ino.
-4. Replace the Wi-Fi, device-secret, and ingestion-endpoint placeholders at the
-   top of the sketch. Keep the edited values private.
+4. Copy `secrets.example.h` to `secrets.h`, then enter the 2.4 GHz Wi-Fi name,
+   password, and the same device secret stored in Vercel. `secrets.h` is ignored
+   by Git; never commit it.
 5. Upload with the ESP32 connected by a data-capable USB cable.
 6. Open Serial Monitor at 115200 baud. The board should print its IP address,
    an ADC value, and the result of its HTTP POST.

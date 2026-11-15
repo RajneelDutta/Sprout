@@ -15,19 +15,18 @@
 #include <HTTPClient.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
+#include "secrets.h"
 
 namespace config {
 constexpr uint8_t soilPin = 34; // ADC1: remains usable while Wi-Fi is active.
 constexpr uint32_t sampleIntervalMs = 60UL * 60UL * 1000UL;
 constexpr uint32_t wifiTimeoutMs = 20UL * 1000UL;
 constexpr uint8_t httpAttempts = 3;
+constexpr uint16_t dryAdc = 2800;
+constexpr uint16_t wetAdc = 1735;
 
-// Fill these in locally. Never commit real credentials.
-const char* wifiSsid = "YOUR_2_4_GHZ_WIFI_NAME";
-const char* wifiPassword = "YOUR_WIFI_PASSWORD";
 const char* deviceId = "monstera-01";
-const char* deviceSecret = "REPLACE_WITH_A_LONG_RANDOM_DEVICE_SECRET";
-const char* ingestEndpoint = "https://your-domain.example.com/api/readings";
+const char* ingestEndpoint = "https://sprout-monstera.vercel.app/api/readings";
 } // namespace config
 
 bool connectToWifi() {
@@ -35,9 +34,9 @@ bool connectToWifi() {
     return true;
   }
 
-  Serial.printf("Connecting to %s", config::wifiSsid);
+  Serial.printf("Connecting to %s", secrets::wifiSsid);
   WiFi.mode(WIFI_STA);
-  WiFi.begin(config::wifiSsid, config::wifiPassword);
+  WiFi.begin(secrets::wifiSsid, secrets::wifiPassword);
 
   const uint32_t startedAt = millis();
   while (WiFi.status() != WL_CONNECTED &&
@@ -85,7 +84,7 @@ bool postReading(const String& body) {
     }
 
     http.addHeader("Content-Type", "application/json");
-    http.addHeader("X-Device-Secret", config::deviceSecret);
+    http.addHeader("X-Device-Secret", secrets::deviceSecret);
     const int responseCode = http.POST(body);
     const String response = responseCode > 0 ? http.getString() : String();
     http.end();
@@ -130,8 +129,12 @@ void loop() {
   }
 
   const uint16_t rawAdc = analogRead(config::soilPin);
+  const int moisturePercent = constrain(
+    map(rawAdc, config::dryAdc, config::wetAdc, 0, 100), 0, 100
+  );
   const String body = readingJson(rawAdc);
-  Serial.printf("rawAdc=%u uptimeMs=%lu\n", rawAdc, millis());
+  Serial.printf("rawAdc=%u moisture=%d%% uptimeMs=%lu\n",
+                rawAdc, moisturePercent, millis());
 
   if (!postReading(body)) {
     Serial.println("Reading not sent; it will not be silently treated as fresh.");
