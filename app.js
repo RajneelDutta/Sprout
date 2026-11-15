@@ -97,9 +97,11 @@ const elements = {
   nextCheck: document.querySelector("#next-check"),
   holidayBanner: document.querySelector("#holiday-banner"),
   holidayStatus: document.querySelector("#holiday-status"),
+  holidayTiming: document.querySelector("#holiday-timing"),
   holidayReadiness: document.querySelector("#holiday-readiness"),
   holidayReviewButton: document.querySelector("#holiday-review-button"),
   holidayReturn: document.querySelector("#holiday-return"),
+  holidayReturnDisplay: document.querySelector("#holiday-return-display"),
   holidayButton: document.querySelector("#holiday-button"),
   holidaySettingCopy: document.querySelector("#holiday-setting-copy"),
 };
@@ -438,9 +440,23 @@ function holidayDaysLeft() {
 }
 
 function formatHolidayDate(value) {
-  return new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" }).format(
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" }).format(
     new Date(value + "T12:00:00"),
   );
+}
+
+function formatHolidayInputDate(value) {
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(value + "T12:00:00"));
+}
+
+function updateHolidayDateDisplay() {
+  if (elements.holidayReturn.value) {
+    elements.holidayReturnDisplay.textContent = formatHolidayInputDate(elements.holidayReturn.value);
+  }
 }
 
 function holidayReadinessCopy() {
@@ -453,7 +469,7 @@ function holidayReadinessCopy() {
   if (state.moisture < 45) {
     return "Soil is approaching the check line. Keep the plant in cooler indirect light.";
   }
-  return `Ready for holiday—soil moisture is ${state.moisture}%. No extra water needed.`;
+  return `${state.moisture}% moisture. No extra water needed.`;
 }
 
 function interactionDoneToday(action) {
@@ -585,9 +601,10 @@ function render() {
   elements.holidayBanner.hidden = !onHoliday;
   if (onHoliday) {
     const days = holidayDaysLeft();
-    elements.holidayStatus.textContent =
-      "Holiday mode · until " + formatHolidayDate(state.holidayUntil) +
-      (days ? ` · ${days} day${days === 1 ? "" : "s"} left` : "");
+    elements.holidayStatus.textContent = "Holiday mode";
+    elements.holidayTiming.textContent =
+      "Back on " + formatHolidayDate(state.holidayUntil) +
+      (days ? ` · ${days} day${days === 1 ? "" : "s"}` : "");
     elements.holidayReadiness.textContent = holidayReadinessCopy();
   }
   elements.holidayButton.textContent = onHoliday ? "End holiday mode" : "Start holiday mode";
@@ -768,6 +785,7 @@ document
     elements.nameInput.value = state.name;
     elements.holidayReturn.min = localDay(1);
     elements.holidayReturn.value = holidayIsActive() ? state.holidayUntil : localDay(11);
+    updateHolidayDateDisplay();
     elements.dialog.showModal();
   });
 document
@@ -793,6 +811,7 @@ elements.holidayReviewButton.addEventListener("click", () => {
   elements.nameInput.value = state.name;
   elements.holidayReturn.min = localDay(1);
   elements.holidayReturn.value = state.holidayUntil || localDay(11);
+  updateHolidayDateDisplay();
   elements.dialog.showModal();
 });
 elements.holidayButton.addEventListener("click", () => {
@@ -812,6 +831,8 @@ elements.holidayButton.addEventListener("click", () => {
     console.error("Holiday notification sync failed", error),
   );
 });
+elements.holidayReturn.addEventListener("input", updateHolidayDateDisplay);
+elements.holidayReturn.addEventListener("change", updateHolidayDateDisplay);
 
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") {
