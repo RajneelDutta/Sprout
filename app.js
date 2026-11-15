@@ -12,11 +12,13 @@ const initialState = {
   latestObservedAt: null,
   connection: "loading",
   hasLiveData: false,
-  helloCount: 0,
+  interactionDates: {},
+  discoveredInteractions: [],
+  dailyStreak: 0,
+  lastDailyCheckIn: null,
   sawDrySoil: false,
   completedDryDown: false,
   wateringEvents: [],
-  leafEvents: [],
 };
 
 let saved = null;
@@ -40,14 +42,18 @@ const state = {
     (Number.isInteger(saved?.lastWateredDays)
       ? new Date(Date.now() - saved.lastWateredDays * 86400000).toISOString()
       : null),
-  helloCount: Number.isInteger(saved?.helloCount)
-    ? Math.max(0, saved.helloCount)
-    : 0,
+  interactionDates:
+    saved?.interactionDates && typeof saved.interactionDates === "object"
+      ? saved.interactionDates
+      : {},
+  discoveredInteractions: Array.isArray(saved?.discoveredInteractions)
+    ? saved.discoveredInteractions.filter((action) => ["hello", "leaves", "dust", "rotate"].includes(action))
+    : [],
+  dailyStreak: Number.isInteger(saved?.dailyStreak) ? Math.max(0, saved.dailyStreak) : 0,
+  lastDailyCheckIn:
+    typeof saved?.lastDailyCheckIn === "string" ? saved.lastDailyCheckIn : null,
   sawDrySoil: saved?.sawDrySoil === true,
   completedDryDown: saved?.completedDryDown === true,
-  leafEvents: Array.isArray(saved?.leafEvents)
-    ? saved.leafEvents.filter((event) => event?.id && event?.observedAt).slice(0, 24)
-    : [],
 };
 
 const elements = {
@@ -84,14 +90,8 @@ const elements = {
   roomProgressLabel: document.querySelector("#room-progress-label"),
   roomNextHint: document.querySelector("#room-next-hint"),
   helloButtonLabel: document.querySelector("#hello-button span"),
+  dailyActions: document.querySelectorAll("[data-interaction]"),
   nextCheck: document.querySelector("#next-check"),
-  careJournal: document.querySelector("#care-journal"),
-  journalEmpty: document.querySelector("#journal-empty"),
-  leafDialog: document.querySelector("#leaf-dialog"),
-  leafDate: document.querySelector("#leaf-date"),
-  leafStage: document.querySelector("#leaf-stage"),
-  leafNote: document.querySelector("#leaf-note"),
-  leafButton: document.querySelector("#leaf-button"),
 };
 
 let helloTimer = null;
@@ -135,13 +135,13 @@ async function updateNotificationSetting() {
     elements.notificationButton.textContent = "Alerts on";
     elements.notificationButton.dataset.enabled = "true";
     elements.notificationCopy.textContent =
-      "Sprout will nudge you when moisture falls below 35%.";
+      "Smart nudges use the drying trend, recent watering, and sensor health.";
   } else {
     elements.notificationButton.disabled = false;
     elements.notificationButton.textContent = "Enable alerts";
     elements.notificationButton.dataset.enabled = "false";
     elements.notificationCopy.textContent =
-      "Get a notification when moisture falls below 35%.";
+      "Get personalized nudges before a soil check and when the sensor needs attention.";
   }
 }
 
@@ -182,6 +182,7 @@ async function toggleNotifications() {
       body: JSON.stringify({
         subscription: subscription.toJSON(),
         deviceId: "monstera-01",
+        plantName: state.name || "Sprout",
         sendWelcome: true,
       }),
     });
@@ -196,6 +197,22 @@ async function toggleNotifications() {
     elements.notificationButton.disabled = false;
     showToast("Sprout couldn’t turn alerts on yet. Please try again.");
   }
+}
+
+async function syncNotificationName() {
+  if (!pushIsSupported() || Notification.permission !== "granted") return;
+  serviceWorkerRegistration ||= await navigator.serviceWorker.ready;
+  const subscription = await serviceWorkerRegistration.pushManager.getSubscription();
+  if (!subscription) return;
+  await fetch("/api/notifications", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      subscription: subscription.toJSON(),
+      deviceId: "monstera-01",
+      plantName: state.name || "Sprout",
+    }),
+  });
 }
 
 function clamp(value, min, max) {
@@ -329,10 +346,12 @@ function persistPreferences() {
       name: state.name,
       pot: state.pot,
       lastWateredAt: state.lastWateredAt,
-      helloCount: state.helloCount,
+      interactionDates: state.interactionDates,
+      discoveredInteractions: state.discoveredInteractions,
+      dailyStreak: state.dailyStreak,
+      lastDailyCheckIn: state.lastDailyCheckIn,
       sawDrySoil: state.sawDrySoil,
       completedDryDown: state.completedDryDown,
-      leafEvents: state.leafEvents,
     }),
   );
   localStorage.removeItem("sprout-demo-state");
@@ -354,21 +373,6 @@ function wateringCopy() {
   );
   if (days === 0) return "You watered today";
   return "You watered " + days + " day" + (days === 1 ? "" : "s") + " ago";
-}
-
-function relativeDate(value) {
-  const timestamp = Date.parse(value);
-  if (!Number.isFinite(timestamp)) return "Unknown date";
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  const eventDay = new Date(timestamp);
-  eventDay.setHours(0, 0, 0, 0);
-  const days = Math.round((start - eventDay) / 86400000);
-  if (days === 0) return "Today";
-  if (days === 1) return "Yesterday";
-  return new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" }).format(
-    new Date(timestamp),
-  );
 }
 
 function nextCheckCopy() {
@@ -396,71 +400,33 @@ function nextCheckCopy() {
   return "I need at least 6 readings over 4 hours before I can estimate.";
 }
 
-function journalEvents() {
-  const events = state.wateringEvents.map((event) => ({
-    id: "water-" + event.id,
-    kind: "Watered",
-    observedAt: event.wateredAt,
-    detail: event.note || "Watering saved from this pot.",
-  }));
-  if (
-    state.lastWateredAt &&
-    !events.some(
-      (event) => Math.abs(Date.parse(event.observedAt) - Date.parse(state.lastWateredAt)) < 300000,
-    )
-  ) {
-    events.push({
-      id: "water-local",
-      kind: "Watered",
-      observedAt: state.lastWateredAt,
-      detail: "Saved on this phone.",
-    });
-  }
-  state.leafEvents.forEach((event) => {
-    events.push({
-      id: "leaf-" + event.id,
-      kind: "New leaf · " + event.stage,
-      observedAt: event.observedAt,
-      detail: event.note || "A new Monstera leaf joined the room.",
-    });
-  });
-  return events
-    .filter((event) => Number.isFinite(Date.parse(event.observedAt)))
-    .sort((a, b) => Date.parse(b.observedAt) - Date.parse(a.observedAt))
-    .slice(0, 3);
+function localDay(offsetDays = 0) {
+  const date = new Date();
+  date.setDate(date.getDate() + offsetDays);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
-function updateJournal() {
-  const events = journalEvents();
-  elements.careJournal.replaceChildren();
-  elements.journalEmpty.hidden = events.length > 0;
-  events.forEach((event) => {
-    const item = document.createElement("li");
-    item.className = "care-event";
-    const copy = document.createElement("div");
-    const title = document.createElement("strong");
-    title.textContent = event.kind;
-    const detail = document.createElement("span");
-    detail.textContent = event.detail;
-    const date = document.createElement("time");
-    date.dateTime = event.observedAt;
-    date.textContent = relativeDate(event.observedAt);
-    copy.append(title, detail);
-    item.append(copy, date);
-    elements.careJournal.append(item);
-  });
+function checkedInToday() {
+  return state.lastDailyCheckIn === localDay();
+}
+
+function interactionDoneToday(action) {
+  return state.interactionDates[action] === localDay();
 }
 
 function roomState() {
-  const cushion = state.helloCount >= 3;
+  const cushion = state.discoveredInteractions.length >= 4;
   const note = Boolean(state.lastWateredAt);
   const charm = state.readings.length >= 12;
   const pebble = state.completedDryDown;
   const count = 1 + [cushion, note, charm, pebble].filter(Boolean).length;
   let next = "Keep checking in while Sprout learns this pot.";
   if (!cushion) {
-    const left = 3 - state.helloCount;
-    next = "Say hello " + left + " more time" + (left === 1 ? "" : "s") + " to wake the cushion.";
+    const left = 4 - state.discoveredInteractions.length;
+    next = "Try " + left + " more daily interaction" + (left === 1 ? "" : "s") + " to wake the cushion.";
   } else if (!charm) {
     next = Math.max(0, 12 - state.readings.length) + " more real readings will wake the sun charm.";
   } else if (!pebble) {
@@ -563,10 +529,15 @@ function render() {
   elements.card.classList.toggle("has-charm", room.charm);
   elements.card.classList.toggle("has-pebble", room.pebble);
   elements.roomProgressLabel.textContent =
-    room.count + " of 5 room things awake";
+    room.count + " of 5 care achievements";
   elements.roomNextHint.textContent = room.next;
+  elements.helloButtonLabel.textContent = "Say hello";
+  elements.dailyActions.forEach((button) => {
+    const done = interactionDoneToday(button.dataset.interaction);
+    button.classList.toggle("is-done", done);
+    button.setAttribute("aria-pressed", String(done));
+  });
   elements.nextCheck.textContent = nextCheckCopy();
-  updateJournal();
 
   updateConnection();
   updateChart();
@@ -692,12 +663,23 @@ elements.waterButton.addEventListener("click", async () => {
   }
 });
 
-elements.helloButton.addEventListener("click", () => {
-  const cushionWasLocked = state.helloCount < 3;
-  state.helloCount += 1;
-  elements.card.classList.remove("is-greeting");
+function playInteraction(action) {
+  const cushionWasLocked = state.discoveredInteractions.length < 4;
+  if (!state.discoveredInteractions.includes(action)) state.discoveredInteractions.push(action);
+  if (!checkedInToday()) {
+    state.dailyStreak = state.lastDailyCheckIn === localDay(-1) ? state.dailyStreak + 1 : 1;
+    state.lastDailyCheckIn = localDay();
+  }
+  state.interactionDates[action] = localDay();
+  elements.card.classList.remove("is-greeting", "is-tapping-leaves", "is-dusting", "is-rotating");
   window.clearTimeout(helloTimer);
-  requestAnimationFrame(() => elements.card.classList.add("is-greeting"));
+  const animationClass = {
+    hello: "is-greeting",
+    leaves: "is-tapping-leaves",
+    dust: "is-dusting",
+    rotate: "is-rotating",
+  }[action];
+  requestAnimationFrame(() => elements.card.classList.add(animationClass));
   render();
   if (
     navigator.vibrate &&
@@ -706,14 +688,23 @@ elements.helloButton.addEventListener("click", () => {
     navigator.vibrate(8);
   }
   showToast(
-    cushionWasLocked && state.helloCount === 3
-      ? "A tiny cushion woke up on " + (state.name || "Sprout") + "’s windowsill."
-      : (state.name || "Sprout") + " rustled a hello back.",
+    cushionWasLocked && state.discoveredInteractions.length === 4
+      ? "You discovered every daily interaction. A tiny cushion woke up!"
+      : {
+          hello: (state.name || "Sprout") + " rustled a hello back.",
+          leaves: "The leaves did a tiny happy wiggle.",
+          dust: "Sparkly clean. Monstera leaves love a gentle dusting.",
+          rotate: "A quarter turn toward even light—wheee!",
+        }[action],
   );
   helloTimer = window.setTimeout(() => {
-    elements.card.classList.remove("is-greeting");
+    elements.card.classList.remove("is-greeting", "is-tapping-leaves", "is-dusting", "is-rotating");
   }, 760);
-});
+}
+
+elements.dailyActions.forEach((button) =>
+  button.addEventListener("click", () => playInteraction(button.dataset.interaction)),
+);
 
 document
   .querySelector("#settings-button")
@@ -735,6 +726,9 @@ document
   .addEventListener("click", () => {
     state.name = elements.nameInput.value.trim() || "Sprout";
     render();
+    syncNotificationName().catch((error) =>
+      console.error("Notification name sync failed", error),
+    );
     showToast("Your companion has a fresh look.");
   });
 
@@ -749,31 +743,6 @@ elements.retryButton.addEventListener("click", () => {
   loadLiveReadings({ announceFailure: true });
 });
 elements.notificationButton?.addEventListener("click", toggleNotifications);
-elements.leafButton.addEventListener("click", () => {
-  const today = new Date().toISOString().slice(0, 10);
-  elements.leafDate.value = today;
-  elements.leafDate.max = today;
-  elements.leafStage.value = "Just unfurling";
-  elements.leafNote.value = "";
-  elements.leafDialog.showModal();
-});
-document.querySelector("#close-leaf-dialog").addEventListener("click", () => {
-  elements.leafDialog.close();
-});
-document.querySelector("#leaf-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  const observedAt = new Date(elements.leafDate.value + "T12:00:00").toISOString();
-  state.leafEvents.unshift({
-    id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
-    observedAt,
-    stage: elements.leafStage.value,
-    note: elements.leafNote.value.trim().slice(0, 140),
-  });
-  state.leafEvents = state.leafEvents.slice(0, 24);
-  elements.leafDialog.close();
-  render();
-  showToast("A new leaf joined Sprout’s care story.");
-});
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker

@@ -22,17 +22,23 @@ create table if not exists public.push_subscriptions (
   p256dh text not null,
   auth text not null,
   device_id text not null default 'monstera-01',
+  plant_name text not null default 'Sprout',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table public.push_subscriptions add column if not exists plant_name text not null default 'Sprout';
 create index if not exists push_subscriptions_device_id_idx on public.push_subscriptions (device_id);
 
 create table if not exists public.notification_state (
   device_id text primary key,
   dry_active boolean not null default false,
   last_dry_alert_at timestamptz,
+  last_prediction_alert_at timestamptz,
+  last_stale_alert_at timestamptz,
   updated_at timestamptz not null default now()
 );
+alter table public.notification_state add column if not exists last_prediction_alert_at timestamptz;
+alter table public.notification_state add column if not exists last_stale_alert_at timestamptz;
 
 alter table public.push_subscriptions enable row level security;
 alter table public.notification_state enable row level security;

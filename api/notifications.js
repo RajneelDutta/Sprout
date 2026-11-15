@@ -24,6 +24,13 @@ function validSubscription(subscription) {
   }
 }
 
+function plantName(value) {
+  if (value === undefined || value === null || value === "") return "Sprout";
+  if (typeof value !== "string") return null;
+  const clean = value.trim().replace(/[\u0000-\u001f\u007f]/g, "");
+  return clean.length >= 1 && clean.length <= 24 ? clean : null;
+}
+
 export default async function handler(request, response) {
   response.setHeader("Cache-Control", "no-store");
   if (request.method === "GET") {
@@ -53,6 +60,8 @@ export default async function handler(request, response) {
   if (!validSubscription(subscription) || !/^[a-zA-Z0-9_-]{1,64}$/.test(deviceId)) {
     return response.status(400).json({ error: "invalid_subscription" });
   }
+  const name = plantName(body.plantName);
+  if (!name) return response.status(400).json({ error: "invalid_plant_name" });
 
   try {
     const endpointFilter = encodeURIComponent(subscription.endpoint);
@@ -74,12 +83,13 @@ export default async function handler(request, response) {
         p256dh: subscription.keys.p256dh,
         auth: subscription.keys.auth,
         device_id: deviceId,
+        plant_name: name,
         updated_at: new Date().toISOString(),
       }),
     });
     if (!result.ok) throw new Error(`Subscription save failed (${result.status})`);
     if (body.sendWelcome === true) {
-      await sendWelcomeNotification(subscription);
+      await sendWelcomeNotification(subscription, name);
     }
     return response.status(201).json({ subscribed: true });
   } catch (error) {
