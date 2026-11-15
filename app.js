@@ -1,87 +1,422 @@
-const initialState = { name: "Sprout", pot: "terracotta", moisture: 58, lastReadingMinutes: 43, lastWateredDays: 2, readings: [76, 73, 70, 67, 64, 62, 58] };
-let saved = null;
-try { saved = JSON.parse(localStorage.getItem("sprout-demo-state") || "null"); } catch { localStorage.removeItem("sprout-demo-state"); }
-const state = { ...initialState, ...saved };
-const elements = {
-  card: document.querySelector(".companion-card"), name: document.querySelector("#companion-name"),
-  message: document.querySelector("#care-message"), status: document.querySelector("#status-label"),
-  screenTitle: document.querySelector("#screen-title"), finding: document.querySelector("#screen-finding"),
-  moisture: document.querySelector("#moisture-value"), lastReading: document.querySelector("#last-reading"),
-  chartLine: document.querySelector("#chart-line"), chartArea: document.querySelector("#chart-area"),
-  latestPoint: document.querySelector("#latest-point"), marker: document.querySelector("#water-marker"),
-  chartNote: document.querySelector("#chart-note span"), chartSummary: document.querySelector("#chart-summary"),
-  rangePin: document.querySelector("#range-pin"), dialog: document.querySelector("#settings-dialog"),
-  nameInput: document.querySelector("#name-input"), waterButton: document.querySelector("#water-button")
+const calibration = { dryAdc: 2800, wetAdc: 1735 };
+const initialState = {
+  name: "Sprout",
+  pot: "terracotta",
+  moisture: null,
+  lastReadingMinutes: Infinity,
+  lastWateredAt: null,
+  readings: [],
+  observedAt: [],
+  latestObservedAt: null,
+  connection: "loading",
+  hasLiveData: false,
 };
 
+let saved = null;
+try {
+  saved = JSON.parse(
+    localStorage.getItem("sprout-preferences") ||
+      localStorage.getItem("sprout-demo-state") ||
+      "null",
+  );
+} catch {
+  localStorage.removeItem("sprout-preferences");
+  localStorage.removeItem("sprout-demo-state");
+}
+
+const state = {
+  ...initialState,
+  name: saved?.name || initialState.name,
+  pot: saved?.pot || initialState.pot,
+  lastWateredAt:
+    saved?.lastWateredAt ||
+    (Number.isInteger(saved?.lastWateredDays)
+      ? new Date(Date.now() - saved.lastWateredDays * 86400000).toISOString()
+      : null),
+};
+
+const elements = {
+  card: document.querySelector(".companion-card"),
+  name: document.querySelector("#companion-name"),
+  message: document.querySelector("#care-message"),
+  status: document.querySelector("#status-label"),
+  screenTitle: document.querySelector("#screen-title"),
+  finding: document.querySelector("#screen-finding"),
+  moisture: document.querySelector("#moisture-value"),
+  lastReading: document.querySelector("#last-reading"),
+  calibrationCaption: document.querySelector("#calibration-caption"),
+  chartLine: document.querySelector("#chart-line"),
+  chartArea: document.querySelector("#chart-area"),
+  latestPoint: document.querySelector("#latest-point"),
+  marker: document.querySelector("#water-marker"),
+  chartNote: document.querySelector("#chart-note span"),
+  chartSummary: document.querySelector("#chart-summary"),
+  rangePin: document.querySelector("#range-pin"),
+  dialog: document.querySelector("#settings-dialog"),
+  nameInput: document.querySelector("#name-input"),
+  waterButton: document.querySelector("#water-button"),
+  sensorState: document.querySelector("#sensor-state"),
+  sensorLabel: document.querySelector("#sensor-label"),
+  connectionNote: document.querySelector("#connection-note"),
+  connectionText: document.querySelector("#connection-text"),
+  historySubtitle: document.querySelector("#history-subtitle"),
+  historyChip: document.querySelector("#history-chip"),
+  appShell: document.querySelector("#app-shell"),
+  retryButton: document.querySelector("#retry-button"),
+};
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function rawToPercent(rawAdc) {
+  const percentage =
+    ((calibration.dryAdc - rawAdc) /
+      (calibration.dryAdc - calibration.wetAdc)) *
+    100;
+  return Math.round(clamp(percentage, 0, 100));
+}
+
+function readingAgeMinutes(observedAt) {
+  const timestamp = Date.parse(observedAt);
+  if (!Number.isFinite(timestamp)) return Infinity;
+  return Math.max(0, Math.floor((Date.now() - timestamp) / 60000));
+}
+
 function companionState() {
-  if (state.lastReadingMinutes > 180) return "offline";
+  if (!state.hasLiveData || state.lastReadingMinutes > 180) return "offline";
   if (state.moisture <= 32) return "thirsty";
   if (state.moisture >= 62) return "happy";
   return "watching";
 }
+
 function copyFor(kind) {
   const name = state.name || "Sprout";
   return {
-    happy: ["Happy and hydrated", name + " is feeling fresh. Let the soil settle before the next check.", name + " is feeling fresh.", "The latest watering lifted the soil into a comfortable range."],
-    watching: ["Watching closely", "I’m learning your pot’s rhythm. Keep logging water with me.", name + " is listening.", "The soil is in its learning range. No rush—your Monstera is doing fine."],
-    thirsty: ["Time to check the soil", name + " is low in the range we’ve been learning. Feel the soil before watering.", name + " may be thirsty.", "Moisture is running low. Feel the top layer before deciding to water."],
-    offline: ["Out of touch", "I haven’t felt the soil in a while. Check my power, Wi-Fi, and sensor cable.", name + " lost the signal.", "The last reading is stale, so check the sensor before trusting the moisture level."]
+    happy: [
+      "Happy and hydrated",
+      name + " is feeling fresh. Let the soil settle before the next check.",
+      name + " is feeling fresh.",
+      "The latest reading is comfortably hydrated. No more water for now.",
+    ],
+    watching: [
+      "Watching closely",
+      "I’m learning your pot’s rhythm. Keep checking in with me.",
+      name + " is listening.",
+      "The soil is in its learning range. No rush, your Monstera is doing fine.",
+    ],
+    thirsty: [
+      "Time to check the soil",
+      name + " is low in the range we’ve been learning. Feel the soil before watering.",
+      name + " may be thirsty.",
+      "Moisture is running low. Feel the top layer before deciding to water.",
+    ],
+    offline: [
+      state.connection === "loading" ? "Finding the sensor" : "Out of touch",
+      state.connection === "loading"
+        ? "I’m checking for the latest message from the pot."
+        : "I haven’t felt the soil in a while. Check my power, Wi-Fi, and sensor cable.",
+      state.connection === "loading" ? name + " is waking up." : name + " lost the signal.",
+      state.connection === "loading"
+        ? "Connecting to the live soil sensor now."
+        : "The last reading is stale, so check the sensor before trusting the moisture level.",
+    ],
   }[kind];
 }
+
 function chartPath(values) {
-  if (!Array.isArray(values) || values.length < 2) values = [state.moisture, state.moisture];
-  const left = 8, right = 632, top = 14, bottom = 174, min = 20, max = 90;
+  if (!Array.isArray(values) || values.length < 2) {
+    const fallback = Number.isFinite(state.moisture) ? state.moisture : 50;
+    values = [fallback, fallback];
+  }
+  const left = 8;
+  const right = 632;
+  const top = 14;
+  const bottom = 174;
+  const min = 0;
+  const max = 100;
   const points = values.map((value, index) => {
     const x = left + ((right - left) * index) / (values.length - 1);
     const y = bottom - ((value - min) / (max - min)) * (bottom - top);
-    return [x, Math.max(top, Math.min(bottom, y))];
+    return [x, clamp(y, top, bottom)];
   });
-  return { points, path: points.map((point, index) => (index ? "L " : "M ") + point[0].toFixed(1) + " " + point[1].toFixed(1)).join(" ") };
+  return {
+    points,
+    path: points
+      .map(
+        (point, index) =>
+          (index ? "L " : "M ") +
+          point[0].toFixed(1) +
+          " " +
+          point[1].toFixed(1),
+      )
+      .join(" "),
+  };
 }
+
 function updateChart() {
-  const chart = chartPath(state.readings), latest = chart.points.at(-1), waterPoint = chart.points[Math.max(0, state.readings.length - 3)];
+  const chart = chartPath(state.readings);
+  const latest = chart.points.at(-1);
   elements.chartLine.setAttribute("d", chart.path);
   elements.chartArea.setAttribute("d", chart.path + " L 632 174 L 8 174 Z");
-  elements.latestPoint.setAttribute("cx", latest[0]); elements.latestPoint.setAttribute("cy", latest[1]);
-  elements.marker.setAttribute("x1", waterPoint[0]); elements.marker.setAttribute("x2", waterPoint[0]);
+  elements.latestPoint.setAttribute("cx", latest[0]);
+  elements.latestPoint.setAttribute("cy", latest[1]);
+
+  const wateredAt = state.lastWateredAt ? Date.parse(state.lastWateredAt) : NaN;
+  const readingTimes = state.observedAt.map(Date.parse);
+  if (Number.isFinite(wateredAt) && readingTimes.length) {
+    let nearestIndex = 0;
+    readingTimes.forEach((time, index) => {
+      if (
+        Math.abs(time - wateredAt) <
+        Math.abs(readingTimes[nearestIndex] - wateredAt)
+      ) {
+        nearestIndex = index;
+      }
+    });
+    const markerPoint =
+      chart.points[
+        Math.round(
+          (nearestIndex / Math.max(1, readingTimes.length - 1)) *
+            (chart.points.length - 1),
+        )
+      ];
+    elements.marker.hidden = false;
+    elements.marker.setAttribute("x1", markerPoint[0]);
+    elements.marker.setAttribute("x2", markerPoint[0]);
+  } else {
+    elements.marker.hidden = true;
+  }
 }
-function persist() { localStorage.setItem("sprout-demo-state", JSON.stringify(state)); }
+
+function persistPreferences() {
+  localStorage.setItem(
+    "sprout-preferences",
+    JSON.stringify({
+      name: state.name,
+      pot: state.pot,
+      lastWateredAt: state.lastWateredAt,
+    }),
+  );
+  localStorage.removeItem("sprout-demo-state");
+}
+
+function formatAge(minutes) {
+  if (!Number.isFinite(minutes)) return "—";
+  if (minutes < 1) return "now";
+  if (minutes < 60) return minutes + "m";
+  if (minutes < 1440) return Math.floor(minutes / 60) + "h";
+  return Math.floor(minutes / 1440) + "d";
+}
+
+function wateringCopy() {
+  if (!state.lastWateredAt) return "No watering moment logged yet";
+  const days = Math.max(
+    0,
+    Math.floor((Date.now() - Date.parse(state.lastWateredAt)) / 86400000),
+  );
+  if (days === 0) return "You watered today";
+  return "You watered " + days + " day" + (days === 1 ? "" : "s") + " ago";
+}
+
+function updateConnection() {
+  const stale = state.hasLiveData && state.lastReadingMinutes > 180;
+  const status =
+    state.connection === "error" || stale
+      ? "offline"
+      : state.connection === "loading"
+        ? "loading"
+        : "live";
+  elements.sensorState.dataset.status = status;
+  elements.connectionNote.dataset.status = status;
+  elements.retryButton.hidden = status !== "offline";
+
+  if (status === "live") {
+    elements.sensorLabel.textContent = "Sensor online";
+    elements.connectionText.innerHTML =
+      "<strong>Live readings are on.</strong> Sprout last heard from the pot " +
+      formatAge(state.lastReadingMinutes) +
+      " ago.";
+    elements.historyChip.textContent = "Live";
+  } else if (status === "loading") {
+    elements.sensorLabel.textContent = "Connecting…";
+    elements.connectionText.innerHTML =
+      "<strong>Connecting to Sprout…</strong> Looking for the latest soil reading.";
+    elements.historyChip.textContent = "Connecting";
+  } else {
+    elements.sensorLabel.textContent = stale ? "Reading stale" : "Sensor offline";
+    elements.connectionText.innerHTML = state.hasLiveData
+      ? "<strong>The latest reading is stale.</strong> Check the ESP32’s power and Wi-Fi."
+      : "<strong>Sprout cannot reach the sensor.</strong> The last known reading will stay visible while it reconnects.";
+    elements.historyChip.textContent = "Offline";
+  }
+}
+
 function render() {
-  const kind = companionState(), copy = copyFor(kind);
-  elements.card.dataset.state = kind; elements.card.dataset.pot = state.pot;
-  elements.name.textContent = state.name || "Sprout"; elements.message.textContent = copy[1]; elements.status.textContent = copy[0];
-  elements.screenTitle.textContent = copy[2]; elements.finding.textContent = copy[3];
-  elements.moisture.innerHTML = state.moisture + "<span>%</span>";
-  elements.lastReading.textContent = state.lastReadingMinutes < 60 ? state.lastReadingMinutes + "m" : Math.round(state.lastReadingMinutes / 60) + "h";
-  elements.chartNote.textContent = "You watered " + (state.lastWateredDays === 0 ? "just now" : state.lastWateredDays + " day" + (state.lastWateredDays === 1 ? "" : "s") + " ago");
-  elements.rangePin.style.left = Math.max(5, Math.min(95, state.moisture)) + "%";
-  elements.chartSummary.textContent = "Moisture moved from " + state.readings[0] + " percent to " + state.moisture + " percent over seven days. The current companion state is " + copy[0].toLowerCase() + ".";
+  if (state.latestObservedAt) {
+    state.lastReadingMinutes = readingAgeMinutes(state.latestObservedAt);
+  }
+  const kind = companionState();
+  const copy = copyFor(kind);
+  elements.card.dataset.state = kind;
+  elements.card.dataset.pot = state.pot;
+  elements.name.textContent = state.name || "Sprout";
+  elements.message.textContent = copy[1];
+  elements.status.textContent = copy[0];
+  elements.screenTitle.textContent = copy[2];
+  elements.finding.textContent = copy[3];
+
+  elements.moisture.innerHTML = Number.isFinite(state.moisture)
+    ? state.moisture + "<span>%</span>"
+    : "—<span>%</span>";
+  elements.lastReading.textContent = formatAge(state.lastReadingMinutes);
+  elements.calibrationCaption.textContent = state.hasLiveData
+    ? "Calibrated for this Monstera"
+    : "Waiting for a live reading";
+  elements.chartNote.textContent = wateringCopy();
+  elements.rangePin.style.left =
+    clamp(Number.isFinite(state.moisture) ? state.moisture : 50, 5, 95) + "%";
+  elements.historySubtitle.textContent =
+    state.readings.length > 1
+      ? state.readings.length + " recent sensor readings."
+      : "Waiting for more readings to draw the soil rhythm.";
+
+  if (state.readings.length) {
+    elements.chartSummary.textContent =
+      "Moisture moved from " +
+      state.readings[0] +
+      " percent to " +
+      state.moisture +
+      " percent across " +
+      state.readings.length +
+      " live readings. The current companion state is " +
+      copy[0].toLowerCase() +
+      ".";
+  } else {
+    elements.chartSummary.textContent =
+      "No live moisture readings are available yet.";
+  }
+
   document.querySelectorAll(".swatch").forEach((swatch) => {
     const selected = swatch.dataset.pot === state.pot;
-    swatch.classList.toggle("is-selected", selected); swatch.setAttribute("aria-pressed", String(selected));
+    swatch.classList.toggle("is-selected", selected);
+    swatch.setAttribute("aria-pressed", String(selected));
   });
-  updateChart(); persist();
+
+  updateConnection();
+  updateChart();
+  persistPreferences();
 }
+
 function showToast(message) {
-  const toast = document.querySelector("#toast-template").content.firstElementChild.cloneNode(true);
-  toast.querySelector("p").textContent = message; document.body.append(toast);
+  const toast = document
+    .querySelector("#toast-template")
+    .content.firstElementChild.cloneNode(true);
+  toast.querySelector("p").textContent = message;
+  document.body.append(toast);
   requestAnimationFrame(() => toast.classList.add("is-visible"));
-  window.setTimeout(() => { toast.classList.remove("is-visible"); window.setTimeout(() => toast.remove(), 260); }, 3000);
+  window.setTimeout(() => {
+    toast.classList.remove("is-visible");
+    window.setTimeout(() => toast.remove(), 260);
+  }, 3000);
 }
+
+async function loadLiveReadings({ announceFailure = false } = {}) {
+  elements.appShell.setAttribute("aria-busy", "true");
+  try {
+    const response = await fetch("/api/readings?deviceId=monstera-01&limit=168", {
+      cache: "no-store",
+    });
+    if (!response.ok) throw new Error("Reading request failed");
+    const payload = await response.json();
+    if (!payload.latest || !Array.isArray(payload.readings)) {
+      state.connection = "error";
+      state.hasLiveData = false;
+      render();
+      elements.appShell.setAttribute("aria-busy", "false");
+      return;
+    }
+
+    state.readings = payload.readings.map((reading) =>
+      rawToPercent(reading.rawAdc),
+    );
+    state.observedAt = payload.readings.map((reading) => reading.observedAt);
+    state.moisture = rawToPercent(payload.latest.rawAdc);
+    state.latestObservedAt = payload.latest.observedAt;
+    state.lastReadingMinutes = readingAgeMinutes(state.latestObservedAt);
+    state.hasLiveData = true;
+    state.connection =
+      state.lastReadingMinutes > 180 ? "error" : "live";
+    render();
+  } catch {
+    state.connection = "error";
+    render();
+    if (announceFailure) {
+      showToast("Sprout couldn’t refresh, so the last reading is still showing.");
+    }
+  } finally {
+    elements.appShell.setAttribute("aria-busy", "false");
+  }
+}
+
 elements.waterButton.addEventListener("click", () => {
   elements.waterButton.disabled = true;
-  state.lastWateredDays = 0; state.moisture = Math.min(82, state.moisture + 18); state.readings = [...state.readings.slice(1), state.moisture]; state.lastReadingMinutes = 0;
-  render(); elements.card.classList.remove("is-celebrating"); requestAnimationFrame(() => elements.card.classList.add("is-celebrating"));
-  window.setTimeout(() => { elements.card.classList.remove("is-celebrating"); elements.waterButton.disabled = false; }, 720);
-  if (navigator.vibrate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) navigator.vibrate(10);
-  showToast((state.name || "Sprout") + " saved your watering moment.");
+  state.lastWateredAt = new Date().toISOString();
+  render();
+  elements.card.classList.remove("is-celebrating");
+  requestAnimationFrame(() =>
+    elements.card.classList.add("is-celebrating"),
+  );
+  window.setTimeout(() => {
+    elements.card.classList.remove("is-celebrating");
+    elements.waterButton.disabled = false;
+  }, 720);
+  if (
+    navigator.vibrate &&
+    !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    navigator.vibrate(10);
+  }
+  showToast(
+    (state.name || "Sprout") +
+      " saved the watering moment. The sensor will confirm the change.",
+  );
 });
-document.querySelector("#settings-button").addEventListener("click", () => { elements.nameInput.value = state.name; elements.dialog.showModal(); });
-document.querySelector(".close-button").addEventListener("click", () => elements.dialog.close());
-document.querySelectorAll(".swatch").forEach((swatch) => swatch.addEventListener("click", () => {
-  state.pot = swatch.dataset.pot; elements.card.dataset.pot = state.pot;
-  document.querySelectorAll(".swatch").forEach((option) => { const selected = option === swatch; option.classList.toggle("is-selected", selected); option.setAttribute("aria-pressed", String(selected)); });
-}));
-document.querySelector("#save-settings").addEventListener("click", () => { state.name = elements.nameInput.value.trim() || "Sprout"; render(); showToast("Your companion has a fresh look."); });
+
+document
+  .querySelector("#settings-button")
+  .addEventListener("click", () => {
+    elements.nameInput.value = state.name;
+    elements.dialog.showModal();
+  });
+document
+  .querySelector(".close-button")
+  .addEventListener("click", () => elements.dialog.close());
+document.querySelectorAll(".swatch").forEach((swatch) =>
+  swatch.addEventListener("click", () => {
+    state.pot = swatch.dataset.pot;
+    render();
+  }),
+);
+document
+  .querySelector("#save-settings")
+  .addEventListener("click", () => {
+    state.name = elements.nameInput.value.trim() || "Sprout";
+    render();
+    showToast("Your companion has a fresh look.");
+  });
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    loadLiveReadings({ announceFailure: true });
+  }
+});
+elements.retryButton.addEventListener("click", () => {
+  state.connection = "loading";
+  render();
+  loadLiveReadings({ announceFailure: true });
+});
+
 render();
+loadLiveReadings();
+window.setInterval(loadLiveReadings, 60000);

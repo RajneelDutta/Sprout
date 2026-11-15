@@ -5,20 +5,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#f4f8f0" />
     <meta name="description" content="A tiny pixel companion for one real Monstera." />
-    <title>Sprout — your Monstera companion</title>
+    <title>Sprout: your Monstera companion</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif:wght@400&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <main class="app-shell">
+    <main class="app-shell" id="app-shell" aria-busy="true">
       <header class="topbar">
         <a class="brand" href="#" aria-label="Sprout home"><svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><path d="M14 24V12m0 3C8 15 5 11 5 5c6 0 9 3 9 9m0 1c6 0 9-4 9-10-6 0-9 3-9 9" /></svg><span>Sprout</span></a>
         <button class="icon-button" id="settings-button" type="button" aria-label="Open companion settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.08A1.7 1.7 0 0 0 8.95 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.58 15 1.7 1.7 0 0 0 3 14H3v-4h.08A1.7 1.7 0 0 0 4.6 8.95a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06a1.7 1.7 0 0 0 1.88.34A1.7 1.7 0 0 0 10 3.02V3h4v.08a1.7 1.7 0 0 0 1.03 1.55 1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9 1.7 1.7 0 0 0 21 10h.02v4h-.08A1.7 1.7 0 0 0 19.4 15Z"/></svg></button>
       </header>
 
-      <section class="screen-intro" aria-labelledby="screen-title"><h1 id="screen-title">Sprout is listening.</h1><p id="screen-finding">The soil is in its learning range. No rush—your Monstera is doing fine.</p></section>
+      <section class="screen-intro" aria-labelledby="screen-title"><h1 id="screen-title">Sprout is listening.</h1><p id="screen-finding">The soil is in its learning range. No rush, your Monstera is doing fine.</p></section>
 
       <div class="garden-grid">
         <section class="companion-card" aria-labelledby="companion-name" data-state="watching" data-pot="terracotta">
@@ -38,15 +38,15 @@
         </section>
 
         <section class="snapshot" aria-label="Today’s plant check">
-          <div class="snapshot-heading"><h2>Today’s check</h2><span class="sensor-state"><span></span>Sensor online</span></div>
+          <div class="snapshot-heading"><h2>Today’s check</h2><span class="sensor-state" id="sensor-state"><span></span><span id="sensor-label">Connecting…</span></span></div>
           <article class="metric metric-primary"><span class="metric-label">Soil moisture</span><strong id="moisture-value">58<span>%</span></strong><span class="metric-caption" id="calibration-caption">Inside the learning range</span></article>
           <article class="metric"><span class="metric-label">Last reading</span><strong class="time-value" id="last-reading">43m</strong><span class="metric-caption">Fresh enough to trust</span></article>
           <div class="range-track" aria-hidden="true"><span class="range-safe"></span><span class="range-pin" id="range-pin"></span></div><p class="range-caption"><span>Dry</span><span>Comfortable</span><span>Wet</span></p>
         </section>
 
         <section class="history-card" aria-labelledby="history-title">
-          <div class="section-heading"><div><h2 id="history-title">The soil story</h2><p>Seven days of this pot’s drying rhythm.</p></div><span class="learning-chip">Learning</span></div>
-          <div class="chart-wrap"><svg id="moisture-chart" viewBox="0 0 640 200" preserveAspectRatio="none" role="img" aria-labelledby="chart-title chart-summary"><title id="chart-title">Soil moisture for the last seven days</title><desc id="chart-summary">Moisture has gradually fallen from 76 percent to 58 percent. The latest reading remains in the learning range.</desc><g class="chart-grid"><line x1="0" x2="640" y1="24" y2="24"/><line x1="0" x2="640" y1="92" y2="92"/><line x1="0" x2="640" y1="160" y2="160"/></g><path id="chart-area"></path><path id="chart-line" fill="none"></path><line id="water-marker" class="water-marker" x1="472" x2="472" y1="14" y2="174"/><circle id="latest-point" r="5"></circle></svg><div class="chart-labels" aria-hidden="true"><span>7 days ago</span><span>Today</span></div></div>
+          <div class="section-heading"><div><h2 id="history-title">The soil story</h2><p id="history-subtitle">Recent readings from this pot.</p></div><span class="learning-chip" id="history-chip">Live</span></div>
+          <div class="chart-wrap"><svg id="moisture-chart" viewBox="0 0 640 200" preserveAspectRatio="none" role="img" aria-labelledby="chart-title chart-summary"><title id="chart-title">Recent live soil moisture readings</title><desc id="chart-summary">Waiting for live soil readings.</desc><g class="chart-grid"><line x1="0" x2="640" y1="24" y2="24"/><line x1="0" x2="640" y1="92" y2="92"/><line x1="0" x2="640" y1="160" y2="160"/></g><path id="chart-area"></path><path id="chart-line" fill="none"></path><line id="water-marker" class="water-marker" x1="472" x2="472" y1="14" y2="174" hidden/><circle id="latest-point" r="5"></circle></svg><div class="chart-labels" aria-hidden="true"><span>Earlier</span><span>Latest</span></div></div>
           <p class="chart-note" id="chart-note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 7 6 12a6 6 0 1 1-12 0c0-5 6-12 6-12Z"/></svg><span>You watered 2 days ago</span></p>
         </section>
 
@@ -55,7 +55,7 @@
           <div class="ritual-note"><span>Before you log it</span><p>Feel the top 3–5 cm of soil. Water only if it feels dry.</p></div>
           <button class="primary-button" id="water-button" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 7 6 12a6 6 0 1 1-12 0c0-5 6-12 6-12Z"/></svg><span>I watered it</span></button>
         </section>
-        <section class="connection-note" aria-label="Connection status"><span class="connection-dot" aria-hidden="true"></span><p><strong>Demo readings are on.</strong> Real soil updates will appear here after the ESP32 is connected.</p></section>
+        <section class="connection-note" id="connection-note" aria-label="Connection status" aria-live="polite"><span class="connection-dot" aria-hidden="true"></span><p id="connection-text"><strong>Connecting to Sprout…</strong> Looking for the latest soil reading.</p><button class="retry-button" id="retry-button" type="button" hidden>Try again</button></section>
       </div>
     </main>
 

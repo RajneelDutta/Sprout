@@ -1,6 +1,6 @@
 export default async function handler(request, response) {
-  if (request.method !== "POST") {
-    response.setHeader("Allow", "POST");
+  if (request.method !== "GET" && request.method !== "POST") {
+    response.setHeader("Allow", "GET, POST");
     return response.status(405).json({ error: "method_not_allowed" });
   }
 
@@ -10,9 +10,62 @@ export default async function handler(request, response) {
   if (
     !process.env.SUPABASE_URL ||
     !supabaseSecret ||
-    !process.env.DEVICE_INGEST_SECRET
+    (request.method === "POST" && !process.env.DEVICE_INGEST_SECRET)
   ) {
     return response.status(503).json({ error: "sensor_ingestion_not_configured" });
+  }
+
+  if (request.method === "GET") {
+    const deviceId = request.query?.deviceId || "monstera-01";
+    const requestedLimit = Number.parseInt(request.query?.limit || "168", 10);
+    if (typeof deviceId !== "string" || !/^[a-zA-Z0-9_-]{1,64}$/.test(deviceId)) {
+      return response.status(400).json({ error: "invalid_device_id" });
+    }
+    if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 168) {
+      return response.status(400).json({ error: "limit_must_be_between_1_and_168" });
+    }
+
+    const query = new URLSearchParams({
+      select: "id,device_id,raw_adc,uptime_ms,observed_at",
+      device_id: `eq.${deviceId}`,
+      order: "observed_at.desc",
+      limit: String(requestedLimit),
+    });
+
+    try {
+      const result = await fetch(
+        process.env.SUPABASE_URL + "/rest/v1/plant_readings?" + query,
+        {
+          headers: {
+            apikey: supabaseSecret,
+            Authorization: "Bearer " + supabaseSecret,
+          },
+        },
+      );
+      const responseText = await result.text();
+      if (!result.ok) {
+        console.error("Supabase read failed", result.status, responseText);
+        return response.status(502).json({ error: "reading_storage_failed" });
+      }
+
+      const rows = JSON.parse(responseText);
+      const readings = rows.reverse().map((row) => ({
+        id: row.id,
+        deviceId: row.device_id,
+        rawAdc: row.raw_adc,
+        uptimeMs: Number(row.uptime_ms),
+        observedAt: row.observed_at,
+      }));
+
+      response.setHeader("Cache-Control", "no-store");
+      return response.status(200).json({
+        latest: readings.at(-1) || null,
+        readings,
+      });
+    } catch (error) {
+      console.error("Supabase read request failed", error);
+      return response.status(502).json({ error: "reading_storage_unavailable" });
+    }
   }
 
   if (request.headers["x-device-secret"] !== process.env.DEVICE_INGEST_SECRET) {
